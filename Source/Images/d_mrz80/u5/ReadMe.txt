@@ -26,8 +26,9 @@ bank, not the program's).
     MZINFO ADDR hhhh    physical address of a logical address
     MZINFO BANK bb oooo physical address of RomWBW bank bb, offset
     MZINFO PANEL        front-panel switches S31..S0, encoder, controls
-    MZINFO PANEL BRIGHTNESS n|+|-   LED brightness 0-255 (+ and - step 20)
-    MZINFO PANEL PROFILE n|+|-      panel profile 0-7 (+ and - step 1)
+    MZINFO PANEL BRIGHTNESS [n|+|-] LED brightness 0-255 (+ and - step 20)
+    MZINFO PANEL PROFILE [n|+|-]    panel profile 0-7 (+ and - step 1)
+                            (with no value, each just reports the current one)
     MZINFO SYS          HBIOS version, CPU clock, ROM/RAM banks
     MZINFO PSG          both YM2149s: registers, tones, mixer, volumes
     MZINFO PSG TONE d ch hz [vol]   play a tone (d = chip 1 or 2, ch = A B C,
