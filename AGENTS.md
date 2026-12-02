@@ -115,6 +115,17 @@ and is developed in a seperate git repo.
   the probe) and `--hbios` (which plays through the driver) work either way.
 
 
+- MrZ80 utilities slice: `Source/Images/hd_mrz80.txt` + `d_mrz80/` build `hd1k_mrz80.img`
+  (8 MB; the Z3PLUS slice plus our files in user area 5; the build only scans `d_mrz80`, so
+  the z3plus user-area files are listed in the .txt by glob) holding `MZINFO.COM` (source and test in the MrZ80 repo,
+  `utils/`; it prints the user bank's physical address for SSP breakpoints and dumps
+  MrZ80 hardware state), the MrZ80 build of vibetune (`vtune.com`, `vtunecfg.com`,
+  from `~/vibetune`; `TS_PORTS_MRZ80` adds the second YM2149 at 0x68/0x60), a
+  `VTUNE.CFG` preset and the PT3 tunes.  It is the last slice of `all.def` (after the two
+  blanks, so no existing slice moves), hence in `hd1k_all.img`, not in combo.  Build the chain with `make -C ../MrZ80/utils
+  slice` after `make -C ../vibetune`; the slice needs `Binary/Apps/mzinfo.com`,
+  `vtune.com` and `vtunecfg.com` to exist.  Rebuild `hd1k_all.img` after changing it.
+
 ## MrZ80 I/O ports used by RomWBW
 
 | Port(s) | Function |

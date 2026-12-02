@@ -1,0 +1,125 @@
+===== MrZ80 Utilities Disk for RomWBW =====
+
+This disk is the Z3PLUS disk (Z-System on CP/M 3, bootable, with the
+usual RomWBW utilities in user areas 0, 10 and 15) with the MrZ80
+programs added in USER AREA 5.  From any drive that can see this
+disk, for example M:
+
+    A>USER 5
+    A>M:
+    M5>MZINFO
+
+(or MZINFO M5: ... however your shell addresses a drive and user).
+Everything below is in user area 5.
+
+== MZINFO.COM ==
+
+Reports where the program is running and what the MrZ80 hardware is
+doing.  Its first job is to give you the physical address needed to
+set a breakpoint in the SSP monitor, because the SSP compares PHYSICAL
+addresses and a logical address you type is translated through the
+map of the bank the Z80 happens to be parked in (often the HBIOS
+bank, not the program's).
+
+    MZINFO              MMU frames, HBIOS bank IDs, this program's
+                        physical address, the SSP B command to use
+    MZINFO ADDR hhhh    physical address of a logical address
+    MZINFO BANK bb oooo physical address of RomWBW bank bb, offset
+    MZINFO PANEL        front-panel switches S31..S0, encoder, controls
+    MZINFO PANEL BRIGHTNESS n|+|-   LED brightness 0-255 (+ and - step 20)
+    MZINFO PANEL PROFILE n|+|-      panel profile 0-7 (+ and - step 1)
+    MZINFO SYS          HBIOS version, CPU clock, ROM/RAM banks
+    MZINFO PSG          both YM2149s: registers, tones, mixer, volumes
+    MZINFO PSG TONE d ch hz [vol]   play a tone (d = chip 1 or 2, ch = A B C,
+                        28-20000 Hz, volume 0-15, default 12)
+    MZINFO PSG OFF [d [ch]]         silence everything, one chip or one channel
+    MZINFO PSG MIX d ch mode        chip mixer: TONE, NOISE, BOTH or OFF
+    MZINFO PSG PAN d ch pos         LEFT, CENTRE, RIGHT, or two gains 0-255 (L R)
+    MZINFO PSG MASTER n [n]         stereo master volume 0-255 (128 = 100%)
+    MZINFO PSG PLAY [d] [ch] [/vol] [/H] source   play an RTTTL ringtone (see RTTTL)
+    MZINFO TIMER        uptime counter and interval timer
+    MZINFO RTC          real-time clock
+    MZINFO ALL          everything
+    MZINFO HELP
+
+Commands may be shortened to a prefix (P = PANEL, PS = PSG, S = SYS).
+Addresses are hexadecimal.  Physical addresses are 7 hex digits, as
+the SSP monitor shows them after its PHY command.
+
+Example (CP/M 2.2, a program at 0100h in the user bank BEh):
+
+    A>MZINFO
+    ...
+    This program runs at 0100h in frame 0:
+      physical 0270100  RAM bank BEh +0100h  (user bank)
+    To break on it from the SSP monitor:
+      PHY
+      B 0 0270100 X
+
+To count how often it runs instead of stopping, give the breakpoint a
+Forth word (see doc/OVERVIEW.md, "Breakpoint hooks").
+
+MZINFO refuses to run on anything but a MrZ80 (HBIOS platform 29).
+It only reads the hardware; the PSG select latch, the RTC index and
+the interval timer's tick latch are touched with interrupts off.
+
+== RTTTL.COM and the .RTX tunes ==
+
+Plays Nokia RTTTL ringtones on one channel of one YM2149 (a stand-alone
+copy of the player inside MZINFO, "MZINFO PSG PLAY").  Any key stops it.
+
+    RTTTL [d] [ch] [/vol] [/H] source
+
+    d       chip 1 or 2 (default 1)
+    ch      channel A, B or C (default A)
+    /vol    volume 0-15 (default 12)
+    /H      use only HBIOS: its 50 Hz tick counter for timing and its sound
+            API for the notes, no ports (d is then the HBIOS sound unit;
+            works on any RomWBW system with an AY sound driver)
+    source  a file (type .RTX unless you give one; the first line is the
+            tune), or the tune itself, which has two colons:
+
+    A>RTTTL NOKIA
+    A>RTTTL 2 C /9 MARIO
+    A>RTTTL Nokia:d=4,o=5,b=225:8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a
+
+A file may hold up to three RTTTL lines (one voice each) and inline text
+up to three tunes separated by | (an extension: Nokia's format is one
+voice).  The voices play together on channels ch, ch+1, ch+2, each with its
+own defaults and tempo, so a three-voice tune needs the default channel A.
+Pauses at the start stagger the entries: see FRERE (Frere Jacques), a three-voice round.
+
+RTTTL is  name:d=4,o=6,b=63:notes  where d is the default duration
+(1 2 4 8 16 32), o the default octave (2-8) and b the beats per minute
+(4-999).  A note is [duration] letter [#] [.] [octave] [.], the letter
+A-H (H is B), or P for a pause; notes are separated by commas.  C4 is 262 Hz and
+A4 is 440 Hz.  Timing comes from the millisecond counter, so tempo does
+not depend on the CPU clock or the interrupt tick.
+
+The tunes here are NOKIA, MARIO, SMOKE, ENTRTNR, SIMPSONS, STARWARS,
+SCALE (written from memory: judge them by ear), MISSION (Mission:
+Impossible), TAKEONME, YESTERDA, SWEETCHI, WEARETHE, DANCEOFT,
+MEXICANH, ODE2JOY, FURELISE, HAPPYBDA, FRERE (three voices), CANOND (Pachelbel's Canon in D, three
+voices, about three minutes), and the short test tones TWOSHORT, LONG, SIREN and SCALEUP.
+Add your own: a file holding one RTTTL line.
+
+== VTUNE.COM and VTUNECFG.COM ==
+
+VibeTune, a PT2/PT3 music player (author: fackie; see the VibeTune
+README), built with MrZ80 support: on the MrZ80 it finds the second
+YM2149 (ports 68h/60h) by itself and plays TurboSound files on both
+chips.  The first chip (50h/51h) is the one RomWBW's AY driver reports.
+
+    VTUNE -list           play every tune on this drive, with the UI
+    VTUNE -list -loop     the same, repeating
+    VTUNE tune.pt3        play one file
+    VTUNECFG show         print the settings in VTUNE.CFG
+
+VTUNE.CFG on this disk selects an ANSI colour terminal of 80x25, the
+primary chip as reported by RomWBW (50h/51h) and a second chip, the
+"EB" card, at 68h/60h.  Do not pick the Coleco card in VTUNECFG: it
+swaps the select and data ports, which is wrong for the MrZ80.
+Run VTUNECFG to change the settings.  The OSD item "PSG Stereo" (Mono, ABC,
+ACB) pans the six voices.
+
+Escape quits, Space pauses, N and P step through the playlist.
