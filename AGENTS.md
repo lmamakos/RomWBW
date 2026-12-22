@@ -137,8 +137,8 @@ and is developed in a seperate git repo.
 | `0x81`  | Video terminal: keyboard (read) / display (write). |
 | `0x82`  | bufferedUART: status (read) / control (write). ACIA unit 0. |
 | `0x83`  | bufferedUART: data. |
-| `0x88`-`0x8F` | SPI SD card controller (`sd_controller.vhd`), driven by `mrz80sd.asm` (unit 2 of the MRZ80SD driver, `MRZ80SDCNT=2`). No size registers; capacity comes from `MRZ80SD1BLKS` (default `$FFFFFF`, set it to the real card size: a read past the card end hangs the controller until reset). Status bit 4 = init busy (stays set when no card is present). |
-| `0x90`-`0x97` | HPS image block device (`hps_blockdev.vhd`), driven by `mrz80sd.asm` (unit 1 of the MRZ80SD driver). Size registers at +5..+7. |
+| `0x88`-`0x8F` | SPI SD card controller (`sd_controller.vhd`), driven by `mrz80sd.asm` (unit 2 of the MRZ80SD driver, `MRZ80SDCNT=2`). No size registers; capacity comes from `MRZ80SD1BLKS` (default `$3B00000` = 30208 MB, just under the real size of a typical "32 GB" card; max `$7FFFFFFF` = 1 TB; set it to the real card size: a read past the card end hangs the controller until reset). Block numbers are 32 bits: LBA0-LBA3 at +2..+5 (write). LBA3 needs an MrZ80 core with commit `0141f56`; older cores ignore it, so with more than `$1000000` blocks (which includes the default) accesses above 8 GB wrap to the start of the card. The 1 TB limit is HBIOS's: the seek call uses bit 31 as the LBA flag. Status bit 4 = init busy (stays set when no card is present). |
+| `0x90`-`0x97` | HPS image block device (`hps_blockdev.vhd`), driven by `mrz80sd.asm` (unit 1 of the MRZ80SD driver). Size registers at +5..+7 (read); +5 is LBA3 on write (always 0 here, images are at most 8 GB). |
 | `0xB0`-`0xB3` | MMU frame 0-3 page registers, low byte (Z2-compatible). |
 | `0xB4`-`0xB7` | MMU frame 0-3 page registers, high byte (pages > 255; unused here since the max page number is 63). |
 | `0xB8`-`0xBC` | MMU direct-access window: 4 pointer bytes (LSB at 0xB8) + data port 0xBC (post-increments). Used by `HBX_BNKCPY`, `HBX_PEEK` and `HBX_POKE` when `MRZ80DAENABLE` (`MRZ80DABASE`=0xB8). |
