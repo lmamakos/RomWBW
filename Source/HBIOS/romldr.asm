@@ -2865,7 +2865,11 @@ ra_ent(str_zsys,	$00,	'Z',	KY_FW,	ZSYS_BNK,	ZSYS_IMGLOC,	CPM_LOC,	CPM_SIZ,	CPM_E
 ra_ent(str_net,		$00,	'N',	$FF,	NET_BNK,	NET_IMGLOC,	NET_LOC,	NET_SIZ,	NET_LOC)
 ra_ent(str_bas,		$00,	'B',	KY_DE,	BAS_BNK,	BAS_IMGLOC,	BAS_LOC,	BAS_SIZ,	BAS_LOC)
 ra_ent(str_tbas,	$00,	'T',	KY_EN,	TBC_BNK,	TBC_IMGLOC,	TBC_LOC,	TBC_SIZ,	TBC_LOC)
+#if (PLATFORM == PLT_MRZ80)
+ra_ent(str_fth,		$00,	'F',	KY_EX,	FTM_BNK,	FTM_IMGLOC,	FTM_LOC,	FTM_SIZ,	FTM_LOC)
+#else
 ra_ent(str_fth,		$00,	'F',	KY_EX,	FTH_BNK,	FTH_IMGLOC,	FTH_LOC,	FTH_SIZ,	FTH_LOC)
+#endif
 ra_ent(str_play,	$00,	'P',	$FF,	GAM_BNK,	GAM_IMGLOC,	GAM_LOC,	GAM_SIZ,	GAM_LOC)
 ra_ent(str_upd,		$00,	'X',	$FF,	UPD_BNK,	UPD_IMGLOC,	UPD_LOC,	UPD_SIZ,	UPD_LOC)
 ra_ent(str_user,	$00,	'U',	$FF,	USR_BNK,	USR_IMGLOC,	USR_LOC,	USR_SIZ,	USR_LOC)

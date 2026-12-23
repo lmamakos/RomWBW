@@ -21,6 +21,8 @@
 **/*.tmp
 **/*/font*.asm
 
+!Source/Forth/MrZ80/camel80wbw.bin
+
 Binary/**/*.mym
 Binary/**/*.pt3
 !Binary/CPNET/NetBoot/*/cpnos.sys

@@ -28,10 +28,31 @@ rom128_%.dat: ROMAPPS=$(ROMAPPS1)
 rom256_%.dat rom384_%.dat rom896_%.dat: ROMAPPS=$(ROMAPPS1) $(ROMAPPS2)
 
 %_wbw.dat: BIOS=wbw
+%_mrz80.dat: BIOS=wbw
 %_una.dat: BIOS=una
 
 rom0_%.dat:
 	touch $@
+
+# The MrZ80's ROM disk: the 384KB one plus the library of the MrZ80's
+# CamelForth (../Forth/MrZ80), less the floppy and flash programs, for which
+# the MrZ80 has no hardware.  FORTH.LIB must be in one piece: it is copied
+# last, to the unused end of the disk, and chkdisk.py checks it.
+MRZFORTH := ../Forth/MrZ80
+MRZTMP := rom384_mrz80_new.dat
+
+rom384_mrz80.dat: $(MRZFORTH)/FORTH.LIB ../CPM22/cpm_wbw.sys ../ZSDOS/zsys_wbw.sys
+	### Making ROM Disk $@
+	srec_cat -Generate 0 $(IMGSIZ) --Constant 0xE5 -Output $(MRZTMP) -Binary
+	$(CPMCP) -f $(DISKDEF) $(MRZTMP) $(filter-out %/FLASH.COM,$(wildcard $(DIR)/*.*)) 0:
+	for i in $(filter-out fdu,$(ROMAPPS)) ; do $(CPMCP) -f $(DISKDEF) $(MRZTMP) ../../Binary/Apps/$$i.com 0: ; done
+	$(CPMCP) -f $(DISKDEF) $(MRZTMP) ../CPM22/cpm_$(BIOS).sys 0:cpm.sys
+	$(CPMCP) -f $(DISKDEF) $(MRZTMP) ../ZSDOS/zsys_$(BIOS).sys 0:zsys.sys
+	$(CPMCP) -f $(DISKDEF) $(MRZTMP) $< 0:forth.lib
+	$(CPMCHATTR) -f $(DISKDEF) $(MRZTMP) r 0:*.*
+	$(CPMLS) -f $(DISKDEF) -D $(MRZTMP) > $(@:.dat=.cat)
+	python3 $(MRZFORTH)/chkdisk.py $(MRZTMP) $<
+	mv $(MRZTMP) $@
 
 %.dat:
 	### Making ROM Disk $@

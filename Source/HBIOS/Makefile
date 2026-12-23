@@ -56,6 +56,17 @@ endif
 
 DEPS += $(HWMON) $(NETBOOT)
 
+# The MrZ80 has its own CamelForth, at the end of ROM bank 3, and a ROM disk
+# with that Forth's library.  MRZFORTHMAX is FTM_SIZ in layout.inc.
+ifeq ($(ROM_PLATFORM),MRZ80)
+	MRZFORTH=../Forth/MrZ80/camel80wbw.bin
+	MRZFORTHMAX=10240
+	ROMDSK=../RomDsk/rom$(ROMDISKSIZE)_mrz80.dat
+	DEPS += mrzforth
+else
+	ROMDSK=../RomDsk/rom$(ROMDISKSIZE)_wbw.dat
+endif
+
 ROMNAME=${ROM_PLATFORM}_${ROM_CONFIG}
 
 # $(info DEPS=$(DEPS))
@@ -72,7 +83,7 @@ $(OBJECTS) : $(ROMDEPS)
 	cat romldr.bin dbgmon.bin ../ZSDOS/zsys_$(BIOS).bin >appboot.bin
 	if [ $(ROM_PLATFORM) != UNA ] ; then \
 		cat camel80.bin nascom.bin tastybasic.bin game.bin eastaegg.bin $(NETBOOT) updater.bin sysconf.bin usrrom.bin >rom2.bin ; \
-		cat $(HWMON) devlist.bin invntslc.bin romfonts.bin >rom3.bin ; \
+		cat $(HWMON) devlist.bin invntslc.bin romfonts.bin $(MRZFORTH) >rom3.bin ; \
 		for f in hbios_rom.bin rom1.bin rom2.bin rom3.bin ; do \
 			srec_cat $$f -Binary -Crop 0 0x7FFF -Checksum_Negative_Big_Endian 0x7FFF 1 1 -o $$f -Binary ; \
 		done \
@@ -83,7 +94,7 @@ $(OBJECTS) : $(ROMDEPS)
 		cat ../UBIOS/UNA-BIOS.BIN rom1.bin ../UBIOS/FSFAT.BIN ../RomDsk/rom$(ROMDISKSIZE)_una.dat >$(ROMNAME).rom ; \
 	else \
 		if [ $(ROMSIZE) -gt 0 ] ; then \
-			cat hbios_rom.bin rom1.bin rom2.bin rom3.bin ../RomDsk/rom$(ROMDISKSIZE)_wbw.dat >$(ROMNAME).rom ; \
+			cat hbios_rom.bin rom1.bin rom2.bin rom3.bin $(ROMDSK) >$(ROMNAME).rom ; \
 			cat hbios_rom.bin rom1.bin rom2.bin rom3.bin >$(ROMNAME).upd ; \
 			cat hbios_app.bin appboot.bin > $(ROMNAME).com ; \
 		else \
@@ -100,6 +111,12 @@ font%.asm:
 
 camel80.bin:
 	cp ../Forth/$@ .
+
+.PHONY: mrzforth
+mrzforth:
+	@[ $$(wc -c <$(MRZFORTH)) -le $(MRZFORTHMAX) ] || \
+	  { echo "$(MRZFORTH) is larger than FTM_SIZ in layout.inc" >&2 ; exit 1 ; }
+	$(MAKE) --directory ../RomDsk $(notdir $(ROMDSK))
 
 sysconf.bin:
 	@$(TASM) -dHBIOS ../Apps/sysconf/sysconf.asm sysconf.bin sysconf.lst

@@ -123,6 +123,7 @@ if %Platform%==SZ180 (
 copy /b romldr.bin + dbgmon.bin + ..\zsdos\zsys_wbw.bin + ..\cpm22\cpm_wbw.bin rom1.bin || exit /b
 copy /b ..\Forth\camel80.bin + nascom.bin + ..\tastybasic\src\tastybasic.bin + game.bin + eastaegg.bin + %NETBOOT% + updater.bin + sysconf.bin + usrrom.bin rom2.bin || exit /b
 copy /b %HwMon% + devlist.bin + invntslc.bin + romfonts.bin rom3.bin
+if %Platform%==MRZ80 copy /b %HwMon% + devlist.bin + invntslc.bin + romfonts.bin + ..\Forth\MrZ80\camel80wbw.bin rom3.bin || exit /b
 copy /b romldr.bin + dbgmon.bin + ..\zsdos\zsys_wbw.bin appboot.bin || exit /b
 
 ::

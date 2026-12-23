@@ -177,6 +177,24 @@ page 0, frames 1-3 -> SDRAM pages 1-3).  The boot ROM (in the 64K
 Block RAM at physical 0x8000000) is disabled whenever the SDRAM
 image is preloaded and execution starts at logical 0x0000.
 
+#### CamelForth and the ROM disk
+
+The MRZ80 ROMs have their own CamelForth (boot loader key `F`) and ROM disk;
+other platforms are not affected.
+
+- `Source/Forth/MrZ80/camel80wbw.bin` is appended to ROM bank 3 (`FTM_xxx` in
+  `layout.inc`, 10K, checked in `HBIOS/Makefile`).  `romldr.asm` uses that
+  entry when `PLATFORM == PLT_MRZ80`.  The upstream one stays in bank 2.
+- `Source/RomDsk/rom384_mrz80.dat` replaces `rom384_wbw.dat`: `FDU.COM` and
+  `FLASH.COM` left out (no such hardware), `FORTH.LIB` added.  The kernel
+  needs `FORTH.LIB` in one piece, so it is copied last and
+  `Source/Forth/MrZ80/chkdisk.py` checks it.
+- Both files are built in ../MrZ80 (`forth/plat-hbios.azm`,
+  `forth/romwbw/mklib.py`) and copied here by `make -C ../MrZ80 romwbw`.
+  Do not edit them here.
+- Test: `python3 ../MrZ80/forth/romwbw/wbw_check.py` boots
+  `Binary/MRZ80_std.rom` in an emulator.
+
 #### Inter-bank copy, peek and poke through the direct-access port
 
 `MRZ80DAENABLE` (default FALSE in `cfg_MASTER.asm`, TRUE in
