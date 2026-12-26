@@ -89,15 +89,18 @@ and is developed in a seperate git repo.
   Wall-clock time comes from the DS12887 via the stock DS12RTC driver
   (`DS12RTC_BASE`=0x70).  The CPU runs at 10 MHz (50 MHz core clock
   divided by 5).
-- `ACIAINTS=TRUE` (commit `9f384430`): interrupt driven ACIA receive,
-  where input is taken from the IM1 call list into the driver's ring
-  buffer.  `ACIAINTS` (new in `acia.asm`, default TRUE in
-  `cfg_MASTER.asm` so other platforms are unchanged: RC2014_std.rom is
-  byte-identical) was added when the ACIAs' INT outputs were not yet
-  wired: with `INTMODE=1` the driver would then have waited for receive
-  interrupts that never came, so `cfg_MRZ80.asm` set it FALSE to keep the
-  ACIAs polled.  Set it FALSE again to go back to polling (for example on
-  an older MrZ80 core without the ACIA INT wiring).
+- `ACIAINTS=FALSE`: the ACIAs are polled, although their INT outputs are
+  wired.  Characters wait in the receive FIFOs of the hardware until HBIOS
+  is asked for them.  With TRUE, the IM1 handler moves each character into
+  the driver's 32-character ring buffer: about 780 T-states each, when one
+  arrives every 868 at 115200 baud and 10 MHz.  The ring overflows and the
+  FIFOs stay empty, so flow control does not help.  `ACIAINTS` is TRUE in
+  `cfg_MASTER.asm`, so other platforms are unchanged.  The timer tick uses
+  the interrupt in either case.
+- `ACIA_BLKIN` in `acia.asm` (polled build only) is the ACIA's own version
+  of BF_CIOBLKIN, about 66 T-states a character.  RZ needs it at 10 MHz.
+  Block output is the common `CIO_BLKOUT`: a faster one makes SZ slower,
+  since the transmitter holds one character and each call then sends less.
 - Sound = the stock AY driver (`ay.asm`) with `AYENABLE=TRUE`,
   `AYMODE=AYMODE_COLECO`, `AY_CLK=1789772`.  The MrZ80 has two YM2149s
   (`Components/PSG/MrZ80_PSG.sv`, MrZ80 `HARDWARE.md` "PSG sound"):

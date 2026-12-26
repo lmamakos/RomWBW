@@ -281,7 +281,11 @@ ACIA_FNTBL:
         .DW     ACIA_INITDEV
         .DW     ACIA_QUERY
         .DW     ACIA_DEVICE
+#IF (ACIA_INTS == 0)
+        .DW     ACIA_BLKIN
+#ELSE
         .DW     CIO_BLKIN
+#ENDIF
         .DW     CIO_BLKOUT
 #IF (($ - ACIA_FNTBL) != (CIO_FNCNT * 2))
         .ECHO   "*** INVALID ACIA FUNCTION TABLE ***\n"
@@ -300,6 +304,40 @@ ACIA_IN:
         IN      E,(C)                   ; GET BYTE
         XOR     A                       ; SIGNAL SUCCESS
         RET
+;
+; BLOCK READ DIRECTLY FROM THE CHIP: SAME INTERFACE AS CIO_BLKIN, BUT WITHOUT
+; A STATUS CALL AND A DATA CALL FOR EACH CHARACTER.  THIS MATTERS WHEN THE CHIP
+; HAS A RECEIVE FIFO THAT MUST BE EMPTIED FASTER THAN THE LINE FILLS IT.
+;   ENTRY: E=MAX BYTES (0-255), HL=BUFFER ADDRESS ($8000 OR ABOVE)
+;   EXIT:  A=STATUS, D=BYTES READ, E=BYTES REMAINING, HL=NEXT BUFFER POSITION
+;
+ACIA_BLKIN:
+        LD      D,0                     ; NOTHING READ YET
+        BIT     7,H                     ; BUFFER IN COMMON RAM?
+        JP      Z,CIO_BLKRANGE          ; IF NOT, ERROR
+        LD      A,E                     ; ANY BYTES REQUESTED?
+        OR      A                       ; SET FLAGS
+        RET     Z                       ; DONE IF NOT (A=0)
+        LD      B,E                     ; B := BYTES REMAINING
+        LD      C,(IY+ACIA_DDB_BASE)    ; C := STATUS PORT
+ACIA_BLKIN1:
+        IN      A,(C)                   ; GET STATUS
+        RRA                             ; READY BIT TO CF
+        JR      NC,ACIA_BLKIN2          ; DONE IF NO CHAR WAITING
+        INC     C                       ; BUMP TO DATA PORT
+        INI                             ; CHAR TO (HL), HL+1, B-1
+        JR      Z,ACIA_BLKIN2           ; DONE IF COUNT REACHED
+        DEC     C                       ; BACK TO STATUS PORT
+        JR      ACIA_BLKIN1             ; AND LOOP
+ACIA_BLKIN2:
+        LD      A,E                     ; BYTES REQUESTED
+        SUB     B                       ; ... LESS BYTES REMAINING
+        LD      D,A                     ; D := BYTES READ
+        LD      E,B                     ; E := BYTES REMAINING
+        LD      A,0                     ; SIGNAL SUCCESS, KEEP FLAGS
+        JP      Z,CIO_IDLE              ; NONE READ, RETURN VIA IDLE PROCESSING
+        OR      A                       ; SET FLAGS FROM STATUS
+        RET                             ; DONE
 ;
 #ELSE
 ;
