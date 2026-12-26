@@ -39,8 +39,8 @@ CASEFN = $(TOOLS)/unix/casefn.sh
 #
 ZXCC=$(BINDIR)/zxcc
 export CPMDIR80=$(TOOLS)/cpm/
-TASM=$(BINDIR)/uz80as -t z80
-TASMFLAGS=
+TASM=$(BINDIR)/uz80as
+TASMFLAGS=-t z80
 OPENSPIN=$(BINDIR)/openspin
 CPMCP=$(BINDIR)/cpmcp
 CPMLS=$(BINDIR)/cpmls
@@ -53,11 +53,10 @@ COMPRESS=$(BINDIR)/compress
 CPM=$(TOOLS)/cpm/bin80/
 
 #
-# .ONESHELL uses a single shell instance for all shell scripts.
-# .SHELLFLAGS is used to cause all shell scripts to echo ("e") and to
-#    exit if any command returns a non-zero result ("x").
+# .SHELLFLAGS:
+#   -c: read command from the shell operand (make default) 
+#   -e: exit immediately on error
 #
-.ONESHELL:
 .SHELLFLAGS = -ce
 
 #
@@ -131,8 +130,7 @@ endif
 		$(ZXCC) $(CPM)/MAC -$< -$$PO ; \
 		$(ZXCC) $(CPM)/MLOAD25 -tmp.bin=$*.hex ; \
 		mv tmp.bin $@ ; \
-		rm -f /tmp/casefn.cache ; \
-		rm -f $$($(CASEFN) $*.hex) ; \
+		rm -f $*.hex ; \
 	fi
 
 %.rom: %.asm
@@ -142,16 +140,13 @@ endif
 	@$(ZXCC) $(CPM)/MAC -$< -$$PO
 
 %.bin: %.ASM
-	@$(ZXCC) $(CPM)/MAC -$< -$$PO
-	$(ZXCC) $(CPM)/MLOAD25 -tmp.bin=$*.hex
-	mv tmp.bin $@
-	rm -f /tmp/casefn.cache
-	rm -f $$($(CASEFN) $*.hex)
+	@$(ZXCC) $(CPM)/MAC -$< -$$PO ; \
+	$(ZXCC) $(CPM)/MLOAD25 -tmp.bin=$*.hex ; \
+	mv tmp.bin $@ ; \
+	rm -f $*.hex
 
 %.com: %.z80
 	@$(ZXCC) $(CPM)/Z80ASM -$(basename $<)/F
-	rm -f /tmp/casefn.cache
-	mv $$($(CASEFN) $@) tmp.com ; mv tmp.com $@
 
 %.bin: %.asm
 	@$(TASM) $(TASMFLAGS) $< $@ $(basename $<).lst
@@ -190,20 +185,19 @@ all:: $(OBJECTS)
 	@for dir in $(SUBDIRS) ; do \
 		$(MAKE) --directory $$dir ; \
 	done
-	rm -f /tmp/casefn.cache
 	@if [ "$(DEST)" ] && [ "$(OBJECTS)" ] ; then for file in $(filter-out $(NOCOPY),$(OBJECTS)) ; do \
 		mkdir -p $(DEST) ; \
 		echo Copying $$file to $(DEST) ; \
-		cp $$($(CASEFN) $$file) $(DEST) ; \
+		cp $$file $(DEST) ; \
 	done ; fi
 	@if [ "$(DOCDEST)" ] && [ "$(DOCS)" ] ; then for file in $(DOCS) ; do \
 		mkdir -p $(DOCDEST) ; \
 		echo Copying $$file to $(DOCDEST) ; \
-		cp $$($(CASEFN) $$file) $(DOCDEST) ; \
+		cp $$file $(DOCDEST) ; \
 	done ; fi
 
 clean::
-	@-rm -f $$($(CASEFN) make.out *.sym *.lst *.prn *.diff *.dump $(OTHERS) $(filter-out $(NODELETE),$(OBJECTS)))
+	@-rm -f make.out *.sym *.lst *.prn *.diff *.dump $(OTHERS) $(filter-out $(NODELETE),$(OBJECTS))
 	@for dir in $(SUBDIRS) ; do \
 		$(MAKE) --directory $$dir clean ; \
 	done

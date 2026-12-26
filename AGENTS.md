@@ -12,7 +12,12 @@ and is developed in a seperate git repo.
 - Platform ID: `PLT_MRZ80` (29) in `Source/HBIOS/hbios.inc`
 - Config files: `Source/HBIOS/cfg_MRZ80.asm` and
   `Source/HBIOS/Config/MRZ80_std.asm`
-- Build: `cd Source/HBIOS && ROM_PLATFORM=MRZ80 ROM_CONFIG=std bash Build.sh`
+- Upstream base: tag `v3.7.0-dev.28`, merged (not rebased) into the `MrZ80`
+  branch, so `git diff v3.7.0-dev.28 MrZ80` shows this port's changes.
+  `master` is a copy of upstream at that tag.  To move on, fast-forward
+  `master` to the new tag and merge the tag.
+- Build: `make -B -C Source/HBIOS ROM=MRZ80_std` (`-B` because the makefile
+  does not know which files `hbios.asm` includes)
   produces `Binary/MRZ80_std.rom` (plus `.upd` and `.com`).
 - The 512K `MRZ80_std.rom` **is** the .BIN file the MrZ80 FPGA loads:
   4 x 32K HBIOS banks (HBIOS, loader/OS, apps, utils) followed by the

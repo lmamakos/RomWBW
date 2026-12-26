@@ -16,7 +16,7 @@
 ; Uses : AF,BC,DE,HL
 ;::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
-MOVE	EQU	HB_MOVE		; Defer to HBIOS (see HBIOS.Z80)
+MOVE	EQU	HB_MOVE		; Defer to HBIOS (see HBMEM-WW.Z80)
 
 ;::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 ;  Routine to Switch to Local Stack for Banked Operations
@@ -29,7 +29,7 @@ BIOSTK:	DEFB	0		; NOP if not currently in bank,
 	LD	(USP-7),HL	; Save entry HL
 	POP	HL		; Retrieve caller's return address from stack
 	LD	(USP-5),HL	; ..and set in our stack for local return
-	HB_DI			; No interrupts while we play with the stack
+	DI			; No interrupts while we play with the stack
 	LD	(USP),SP	; Save User's Stack Pointer
 	LD	SP,USP-1	; ..and point locally, saving 1 byte for Bank
 	PUSH	AF		; Save entry A and Flags
@@ -43,7 +43,7 @@ BIOSTK:	DEFB	0		; NOP if not currently in bank,
 	PUSH	HL		; ..at USP-2 & 3
 	LD	SP,USP-7	; Point stack pointer to do local return
 	POP	HL		; .restoring entry HL
-	HB_EI			; ..enabling interrupts
+	EI			; ..enabling interrupts
 	RET			; And return to caller
 
 ; Restore User Stack and Bank Routine
@@ -131,7 +131,7 @@ SELBN0:	LD	(CURBNK),A	; Save as current bank #
 
 	  ENDIF
 
-	CALL	HBX_BNKSEL
+	CALL	HB_BNKSEL
 	POP	AF		; restore regs
 	RET
 
@@ -148,7 +148,7 @@ SETBNK:	LD	(DMABNK),A
 ;  B = Destination Bank, C = Source Bank
 ;::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
-XMOVE:	EQU	HB_XMOVE	; Defer to HBIOS (see HBIOS.Z80)
+XMOVE:	EQU	HB_XMOVE	; Defer to HBIOS (see HBMEM-WW.Z80)
 
 ;::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 ;	Select  System  Bank
@@ -183,9 +183,9 @@ FRJP:	CALL	BIOSTK		; Insure we are in a common stack
 FRGETB:
 	PUSH	BC		; Save BC
 	PUSH	DE		; Save DE
-	LD	B,0FAH		; HBIOS Peek function
+	LD	B,BF_SYSPEEK	; HBIOS Peek function
 	LD	D,C
-	CALL	HBX_INVOKE	; Do it
+	RST	08		; Do it
 	LD	A,E		; Value to A
 	POP	DE		; Restore DE
 	POP	BC		; Restore BC
@@ -214,10 +214,10 @@ FRPUTB:
 	PUSH	AF		; Save AF
 	PUSH	BC		; Save BC
 	PUSH	DE		; Save DE
-	LD	B,0FBH		; HBIOS Poke function
+	LD	B,BF_SYSPOKE	; HBIOS Poke function
 	LD	E,A		; Value in E
 	LD	D,C
-	CALL	HBX_INVOKE	; Do it
+	RST	08		; Do it
 	POP	DE		; Restore DE
 	POP	BC		; Restore BC
 	POP	AF		; Restore AF
@@ -244,8 +244,8 @@ FRPUTW:
 JPBNK:	DEFS	1		; Bank # for Far Jump or Call
 USRBNK:	DEFS	1		; User's selected bank #
 CURBNK:	DEFS	1		; Current bank #
-SRCBNK:	EQU	HB_SRCBNK	; Move Source Bank #
-DSTBNK:	EQU	HB_DSTBNK	; Move Destination Bank #
+SRCBNK:	EQU	MV_SRCBNK	; Move Source Bank #
+DSTBNK:	EQU	MV_DSTBNK	; Move Destination Bank #
 DMABNK:	DEFS	1		; Target bank # for disk xfers
 	DEFS	64		; 32 level stack
 USP:	DEFS	2		; User stack pointer

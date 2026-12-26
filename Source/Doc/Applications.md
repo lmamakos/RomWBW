@@ -21,7 +21,7 @@ documentation for these generic applications.  The documentation for
 some of these generic applications is included in the Doc folder of
 the RomWBW distribution.
 
-The applications described in this document fall into two general
+The applications described in this document fall into three general
 categories.
 
 1. **ROM Applications** are software applications that are loaded
@@ -30,6 +30,11 @@ categories.
 2. **CP/M Applications** are software applications that are loaded
    from disk using a previously loaded CP/M (or CP/M like) operating
    system using its command line.
+
+3. **Build Host Applications** are software applications that run on
+   the computer you use to build RomWBW (Linux, macOS or Windows), not
+   on a RomWBW system.  They are optional, the normal build never runs
+   or needs them.
 
 Note that some applications are available in both forms.  For example,
 Microsoft BASIC is available as a ROM application and as an application
@@ -981,6 +986,7 @@ included within RomWBW may be found within the Binary/Apps directory.
 | MODE        | Yes      | Yes        |
 | REBOOT      | Yes      | Yes        |
 | RTC         | Yes      | Yes        |
+| RZSZ        | No       | Yes        |
 | SURVEY      | Yes      | Yes        |
 | SYSCOPY     | Yes      | Yes        |
 | TALK        | Yes      | Yes        |
@@ -1110,7 +1116,7 @@ two slices of IDE 0 and will unassign E:.
 
 When the command runs it will echo the resultant assignments to the
 console to confirm its actions. It will also display the remaining
-space available in disk buffers.
+space available in disk buffers (except under CP/M 3, see Notes).
 
 #### Usage (Bulk)
 
@@ -1121,6 +1127,10 @@ Bulk mode works by assigning drives sequentially starting at A: until all
 drives are used, or there are no more options to process. Each option
 will typically map between 0 and N drives depending on the option
 and the available hardware in your system.
+
+If bulk mode runs out of drive letters (all drives up to P: are used),
+it stops and keeps the assignments made so far.  Any options that have
+not been processed are ignored.  Unknown option letters are ignored.
 
 `ASSIGN /B=`*`<option><option>`*... will perform bulk assignment .
 
@@ -1155,6 +1165,18 @@ generally choose 1 of the following:
 | H      | Hard Drive  | Assign slices evenly from all hard drives   | ...max   |
 | L      | Legacy HD   | Assign slices from all hard drives (legacy) | 6,...max |
 | Z      | Exclude All | Un-assign all remaining drives               | ...max   |
+
+Drive letters that are not reached by the options are left unassigned, as if
+`Z` were added at the end. Previous assignments of those drive letters are not
+kept. Use `P` to keep the assignment of a drive letter.
+
+Each drive assigned by bulk mode uses disk buffer space (see Notes).
+The `S`, `H` and `L` options stop assigning drives when the disk buffer
+space runs out and keep the drives that fit, so they may assign fewer
+drives than shown in the examples below.  If there is not enough disk
+buffer space for a drive assigned by `B`, `A`, `O` or `F`, the command
+aborts with "Insufficient disk buffer space, aborting!" and no
+assignments are changed.
 
 `S`lices assignment will map all remaining drives to slices from the boot device.
 If I have other hard drives present these will not be mapped by this option.
@@ -1196,6 +1218,13 @@ ASSIGN command will display the amount of buffer space remaining
 after an assign command is executed. Buffer space is freed if a drive
 is unassigned. If the total assignments exceed the available disk
 buffer space available, the command will abort with an error message.
+Bulk mode (`/B`) is handled as described under Usage (Bulk): the `S`,
+`H` and `L` options assign only the drives that fit.
+
+Under CP/M 3, the disk buffers are allocated when the system is
+generated (GENCPM).  `ASSIGN` does not display the remaining buffer
+space and does not limit assignments, including `/B` assignments, to
+the space available.
 
 The `ASSIGN` command does not check to see if the device and slice
 being assigned actually contains readable media. If the assigned
@@ -1248,6 +1277,10 @@ Additionally, the `ASSIGN` command must be able to adjust to CP/M 2.2
 vs. CP/M 3.  If you utilize an RSX that modifies the BDOS version
 returned, you are likely to have serious problems.  In this case, be
 sure to use `ASSIGN` prior to loading the RSX or after it is unloaded.
+
+`ASSIGN` also works under BPBIOS.  The disk buffer space is displayed
+and checked the same way as under CP/M 2.2, including for `/B`
+assignments.  Older versions of `ASSIGN` refuse to run under BPBIOS.
 
 When `ASSIGN` assigns a drive letter to an area on disk (slice), it
 does **not** initialize this area.  If it was previously initialized,
@@ -2124,6 +2157,201 @@ bypassing HBIOS.
 The `RTC` application was originally written by Andrew Lynch as part of
 the original ECB SBC board development.  It has since been modified to
 support most of the hardware variations included with RomWBW.
+
+`\clearpage`{=latex}
+
+## RZ / SZ (Z-Modem Receive / Send)
+
+| RZ / SZ             |   |
+| --------------------|---|
+| ROM-based           |No |
+| Disk-based          |Yes|
+
+`RZ` and `SZ` are a pair of applications that receive and send files
+using the XModem, YModem and ZModem protocols.  They work like the
+well-known Unix `rz` and `sz` tools.  They run under CP/M 2.2 and
+compatible operating systems on RomWBW, and transfer data through a
+RomWBW HBIOS character unit (serial port).  By default this is the
+console port, so a transfer can be run from the same terminal program
+that you use as the console.
+
+#### Syntax
+
+| `RZ` [`-`*\<options\>*] [*\<filespec\>*]
+| `SZ` [`-`*\<options\>*] *\<filespec\>*
+
+*\<options\>* is one or more of the option letters below, written
+together after a single `-`.  Without a protocol letter, `RZ` offers
+ZModem and falls back to YModem if the sender does not answer with
+ZModem.  `SZ` starts a ZModem/YModem session and uses ZModem or YModem
+according to the answer of the receiving program.
+
+The `RZ` options are:
+
+| Option      | Function                                               |
+| ----------- | ------------------------------------------------------ |
+| `?`         | displays a short description of the options.           |
+| `p`         | protects an existing file: it is not overwritten (ZModem). |
+| `r`         | resumes an interrupted transfer (ZModem).              |
+| `x`,`y`,`z` | selects the XModem, YModem or ZModem protocol.         |
+| `0`-`9`     | selects the HBIOS character unit to use for the transfer. |
+
+The `p` and `r` options override the corresponding requests made by the
+sending program.  Because XModem does not carry file names, giving a
+*\<filespec\>* selects XModem, and XModem requires one: `RZ -x` without a
+*\<filespec\>* displays `Missing filename parameter`.  `-y` skips the
+ZModem attempt and goes straight to YModem.
+
+The `SZ` options are:
+
+| Option      | Function                                               |
+| ----------- | ------------------------------------------------------ |
+| `?`         | displays a short description of the options.           |
+| `p`         | asks the receiver to protect an existing file (ZModem). |
+| `a`         | asks the receiver to append to an existing file (ZModem). |
+| `x`         | forces XModem.                                         |
+| `y`,`z`     | have the same effect as giving no protocol letter: ZModem or YModem is chosen from the receiver's answer. |
+| `0`-`9`     | selects the HBIOS character unit to use for the transfer. |
+
+All transfers are binary: files are stored and sent exactly as they
+are, with no conversion of line ends.  For compatibility, both
+applications accept a `b` option, which has no effect.
+
+*\<filespec\>* for `RZ` is the name to give to the received file.
+Specifying a name selects XModem because XModem does not transmit file
+names.  With YModem and ZModem the sender supplies the file names, so no
+*\<filespec\>* is needed.
+
+*\<filespec\>* for `SZ` is the file to send.  It may contain the
+wildcard characters `*` and `?` to send several files in one session
+(ZModem and YModem), and it may start with a drive/user prefix
+(`du:`).  When a ZCPR3 environment is present, named directories can be
+used.
+
+For example, the following command will receive a file using XModem
+and will name the received file `MYFILE.TXT`.
+
+`RZ MYFILE.TXT`
+
+The following command will send all of the `.COM` files in the current
+drive and user area using ZModem.
+
+`SZ *.COM`
+
+The following command will receive files using ZModem through HBIOS
+character unit 1 (COM1) instead of the console port.
+
+`RZ -1`
+
+#### Usage
+
+To transfer a file from your host computer to your RomWBW computer, do
+the following:
+
+1. Enter an `RZ` command.  For ZModem enter `RZ` alone, for YModem enter
+`RZ -y`, and for XModem enter `RZ` followed by the name you want to give
+to the received file.  Add a unit number (for example `RZ -1`) to use a
+port other than the console.  `RZ` will show the port it is using and
+ask you to start your local sending program.
+
+2. On your host computer select the file to send and initiate the
+corresponding send operation (ZModem, YModem or XModem).
+
+To transfer a file from your RomWBW computer to your host computer, do
+the following:
+
+1. Enter an `SZ` command specifying the file or files to be sent (add
+`-x` if the receiving program uses XModem, and a unit number to use a
+port other than the console).  `SZ` will report the number of files
+found, show the port it is using and ask you to start your local
+receiving program.
+
+2. On your host computer initiate the corresponding receive operation
+(ZModem, YModem or XModem).  For XModem you must also specify the name
+to assign to the received file.
+
+Please refer to the documentation of your host computer's terminal
+emulation software for specific instructions on how to use these
+protocols.
+
+To abort a transfer that uses a separate port, press the `Esc` key at
+the console.  The applications check for it while waiting for data,
+about every tenth of a second, and display `Transfer aborted!`.  A
+transfer can also be aborted from the other end using the method defined
+by the protocol in use; when the transfer runs on the console port,
+this is the only way to abort it.
+
+#### Notes
+
+`RZ` and `SZ` require RomWBW.  They talk to the HBIOS serial driver
+directly and use only CP/M 2.2 BDOS functions for files.  If RomWBW is
+not found they display `HBIOS initialization error!` and exit.
+
+At start-up each application displays the port it will use, for example
+`Using HBIOS COM1 (block mode)`.  In block mode, characters are moved to
+and from the serial driver many at a time, which is considerably faster.
+With an older HBIOS that does not provide the block functions, the
+applications fall back to moving one character at a time and display
+`(byte mode)`.
+
+When the transfer runs on the console port (the default), the
+applications display nothing while the transfer is in progress (no file
+name, position or error messages), and the `Esc` key is not checked,
+because the terminal program is busy with the transfer.  With a
+separate port, the file name and progress are displayed on the console
+as usual.
+
+`RZ` and `SZ` are dependent on a reliable communications channel.  You
+must ensure that the serial port can be serviced fast enough by either
+using a baud rate that is low enough or ensuring that hardware flow
+control is fully functional (end to end).
+
+Both applications use the free memory of the TPA as a transfer buffer.
+`RZ` tells the sender the size of its buffer and writes the received
+data to disk each time a buffer has been filled, so a sender that
+honors the buffer size pauses for an acknowledgement at the end of every
+buffer rather than streaming continuously.  The more free memory there
+is, the fewer pauses occur.  Some senders ignore the buffer size; `RZ`
+then writes its buffer to disk early, before it can overflow.
+
+Received files are created in the current drive and user area.  With
+ZModem, an existing file of the same name is replaced unless the
+sender asks for the file to be protected or appended, or you specify
+`p` (skip the file) or `r` (resume).  With XModem and YModem an
+existing file is always replaced.
+
+Time-outs are produced by software delay loops rather than a hardware
+timer.  The loops are tuned for a fast CPU, roughly the
+equivalent of a 12 MHz Z80.  On a slower CPU, such as a 4 MHz Z80,
+time-outs take proportionally longer (roughly three times as long at
+4 MHz), so a stalled transfer may take quite a while to give up.  On a
+faster CPU they are correspondingly shorter.  This does not affect
+transfers that are going well.
+
+Depending on how the applications were built, they may display transfer
+statistics (bytes, elapsed time, throughput and error counts) when a
+transfer ends.  Before doing so, they wait until the line has been
+quiet for about two seconds.
+
+#### Etymology
+
+`RZ` (version 1.04) and `SZ` (version 1.11) were written for CP/M 3 by
+Wilfried Schmitten of Hamburg, Germany, and released in June 1992.
+Their names and behavior follow the well-known Unix `rz` and `sz`
+programs of Chuck Forsberg, which implement his ZModem protocol.
+
+The source code of the applications was lost.  The original binaries
+were disassembled by Claude AI, and the resulting source code
+(`rz_orig.asm` and `sz_orig.asm` in the RomWBW distribution) reassembles
+to binaries that are byte identical to the original versions.
+
+The `RZ` and `SZ` applications in RomWBW were built from modified
+copies of that source (`rz.asm` and `sz.asm`).  They use the RomWBW
+HBIOS serial drivers instead of the CP/M 3 `AUX` device, no longer
+require CP/M 3, transfer data in blocks for speed, and fix several
+problems of the originals.  The program internal documentation
+(`rzsz.md`, created by Claude AI) describes the original programs, and
+its Appendix F describes the RomWBW changes.
 
 `\clearpage`{=latex}
 
@@ -3168,3 +3396,99 @@ Hortensius updated the source to compile with the latest version
 of Hi-Tech C and implemented a few enhancements.
 
 The RomWBW overlay was developed by Phil Summers.
+
+`\clearpage`{=latex}
+
+# Build Host Applications
+
+These applications run on the computer used to build RomWBW, not on a
+RomWBW system.  They are optional.  The normal build never runs them
+or needs them, and everything they do can also be done by editing the
+files by hand.
+
+`\clearpage`{=latex}
+
+## HBCONFIG (HBIOS Config Editor)
+
+| HBCONFIG            |   |
+| --------------------|---|
+| ROM-based           |No |
+| Disk-based          |No |
+| Build host          |Yes|
+
+A menu-driven editor for the board configuration files in
+`Source/HBIOS/Config`.  It works like the menuconfig of the Linux
+kernel: it shows the settings of `cfg_MASTER.asm` in a text menu with
+help for each one, and writes what you change back into your config
+file as `.SET` lines.  Hand-written config files keep working exactly
+as before, and the tool only writes the config file you name.
+
+#### Syntax
+
+On Linux and macOS, from the RomWBW root:
+
+- `make config ROM_PLATFORM=<platform> ROM_CONFIG=<config>`
+- `make showconfig ROM_PLATFORM=<platform> ROM_CONFIG=<config>`
+- `make checkconfig ROM_PLATFORM=<platform> ROM_CONFIG=<config>`
+
+On Windows, from the RomWBW root:
+
+- `Config <platform> <config>`
+- `Config -show <platform> <config>`
+- `Config -check <platform> <config>`
+- `Config -install`
+
+A platform or config left out is asked for.  If the config does not
+exist yet, the tool offers to create it from one of the platform's
+standard configs.
+
+#### Usage
+
+The config is read the way the assembler reads it: `cfg_MASTER.asm`,
+then the platform file, then the standard config, then the lines of
+the config itself.  The menu shows the current value of each setting
+and marks the ones your config changes.  The help of a setting also
+shows the value it inherits and the file that value comes from.
+
+- The menu normally shows only the groups of settings that matter for
+  the config.  The `A` key switches to showing all of them and back.
+- Use the arrow keys and `Enter` or `Space` as in menuconfig.  `?`
+  shows the help of a setting, `/` searches, `S` saves and `Q` quits.
+  Quitting without saving changes nothing.
+- Some settings depend on others, for example a driver that needs an
+  I2C bus master.  These rules are written as `;@DEPENDS` lines in
+  `cfg_MASTER.asm`.  A config that breaks one is not saved, the menu
+  lists the broken rules and takes you back to fix them.
+- `showconfig` lists the settings a config changes compared with
+  `cfg_MASTER.asm`.  `checkconfig` checks every rule without opening
+  the menu and fails when one is broken, so it can be run over many
+  configs.
+- On a save the tool lists what it changed.  Only the changed lines are
+  touched, the file keeps its line endings and comments, and it is
+  swapped in as a whole so a failure never leaves a half-written file.
+
+#### Notes
+
+- The tool needs Python 3 with the curses module.  On Linux and macOS
+  the system Python is used (`PYTHON=` in the make command selects
+  another one).  On Windows, `Config` uses a Python of its own in
+  `Tools\python` and never the system one.  The first time, it asks and
+  then downloads the python.org embeddable Python and the
+  `windows-curses` package into that folder (about 15 MB, each download
+  is checked against a SHA-256 sum).  Nothing outside the RomWBW folder
+  is changed, and deleting `Tools\python` removes it again.
+  `Config -install` does it again.
+- Rules for writing settings in `cfg_MASTER.asm` so the menu picks them
+  up are in `Tools/hbconfig/RULES.md`, what the tool does is in
+  `Tools/hbconfig/SPEC.md`.
+
+#### Etymology
+
+`HBCONFIG` was written with Claude, an AI (LLM) by Anthropic.  Claude
+wrote the code in `hbconfig.py`, `Config.cmd` and `install-python.ps1`, and the
+changes marked "RomWBW:" in `menuconfig.py`.  Willy De la Court
+directed the work, reviewed every change and tested it on real configs.
+The tool falls under the applications exception in CONTRIBUTING.md.  It also says so in its
+start-up banner.  `kconfiglib.py` and `menuconfig.py` are Kconfiglib
+14.1.0 by Ulf Magnusson (ISC license), with small RomWBW patches in
+`menuconfig.py`.

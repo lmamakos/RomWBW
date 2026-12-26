@@ -248,6 +248,7 @@ call Build RCZ280 ext_std || exit /b
 call Build RCZ280 nat_std || exit /b
 call Build RCZ280 zz80mb_std || exit /b
 call Build RCZ280 zzrcc_std || exit /b
+call Build RCZ280 rcbus_std || exit /b
 call Build SCZ180 sc126_std || exit /b
 call Build SCZ180 sc130_std || exit /b
 call Build SCZ180 sc131_std || exit /b
@@ -266,6 +267,7 @@ call Build EPITX std || exit /b
 call Build NABU std || exit /b
 call Build SZ80 std || exit /b
 call Build SZ80 t35_std || exit /b
+call Build SZ80 fpga_std || exit /b
 call Build UNA std || exit /b
 call Build MSX std || exit /b
 call Build MECB std || exit /b

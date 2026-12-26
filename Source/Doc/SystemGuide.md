@@ -862,6 +862,136 @@ operation of normal HBIOS function calls.  However, they are available
 to be used by OSes and applications.  These functions can only be 
 invoked by calling into a jump table in upper RAM.
 
+## FastPath Function Invocation
+
+Every normal HBIOS function call (`RST 08` or `CALL $FFF0`) passes
+through the HBIOS function dispatcher.  The dispatcher saves the
+caller's stack, switches to the HBIOS memory bank and stack, decodes
+the function group and unit number, validates them, looks up the
+driver function and unit data for the unit, calls the driver, and
+then restores the caller's bank and stack.  For most purposes this
+overhead is insignificant.  However, for operations that are repeated
+at a high rate, such as polling and transferring individual characters
+through a serial port, the overhead of the dispatcher can be a large
+part of the total time.
+
+FastPath is a technique that allows an application to bypass the
+dispatcher and call a device driver function directly.  The driver
+function address and unit data address are looked up once using the
+appropriate SYSGET subfunction.  After that, each call is made with
+the Bank Call (BNKCALL) proxy function, which simply selects the
+HBIOS bank, calls the driver function, and restores the original bank.
+
+FastPath is available for the driver functions of the following
+function groups:
+
+| **Function Group**          | **Lookup Function**                                 |
+|-----------------------------|-----------------------------------------------------|
+| Character I/O (CIO)         | [SYSGET Subfunction 0x01 -- Get Serial Unit Function (CIOFN)] |
+| Disk I/O (DIO)              | [SYSGET Subfunction 0x11 -- Get Disk Unit Function (DIOFN)]   |
+| Video Display (VDA)         | [SYSGET Subfunction 0x41 -- Get Video Unit Function (VDAFN)]  |
+| Sound (SND)                 | [SYSGET Subfunction 0x51 -- Get Sound Unit Function (SNDFN)]  |
+| Keyboard (KBD)              | [SYSGET Subfunction 0x71 -- Get Keyboard Unit Function (KBDFN)] |
+
+### Using FastPath
+
+The following steps are used to call a driver function via FastPath:
+
+1. Get the HBIOS Bank ID using [SYSGET Subfunction 0xF2 -- Get Bank
+   Information (BNKINFO)].  The BIOS Bank ID is returned in D.
+
+2. Look up the driver function using the SYSGET lookup subfunction for
+   the function group, passing the function number in D and the unit
+   number in E.  On return, HL contains the driver Function Address
+   and DE contains the Unit Data Address.  Save these values.  A
+   separate lookup is required for each function and unit to be used.
+
+3. For each call, load the registers required by the function exactly
+   as you would for a normal HBIOS call (including the function number
+   in B and the unit number in C).  Then load IY with the Unit Data
+   Address, IX with the Function Address, and A with the BIOS Bank ID,
+   and call BNKCALL (`HB_BNKCALL`, 0xFFF9).
+
+4. On return, the driver function's results are in the registers
+   documented for the function, just as for a normal HBIOS call.
+
+The following example looks up and then repeatedly calls the
+Character Input Status (CIOIST) function for character unit 1:
+
+```
+        ; one time setup
+        LD      BC,BC_SYSGET_BNKINFO    ; SYSGET, get bank info
+        RST     08                      ; D := BIOS bank id
+        LD      A,D
+        LD      (BIOSBID),A             ; save it
+        LD      B,BF_SYSGET             ; SYSGET
+        LD      C,BF_SYSGET_CIOFN       ; ... get CIO function
+        LD      D,BF_CIOIST             ; function
+        LD      E,1                     ; unit
+        RST     08                      ; HL := fn adr, DE := unit data
+        LD      (ISTFN),HL              ; save function address
+        LD      (UNITDAT),DE            ; save unit data address
+        ...
+        ; each call
+        LD      BC,BF_CIOIST << 8 | 1   ; function and unit
+        LD      IY,(UNITDAT)            ; unit data address
+        LD      IX,(ISTFN)              ; driver function address
+        LD      A,(BIOSBID)             ; HBIOS bank
+        CALL    HB_BNKCALL              ; A := chars pending
+```
+
+### FastPath Constraints
+
+Because the dispatcher is bypassed, the services it normally provides
+are not available.  The following constraints apply to all FastPath
+calls:
+
+* **No validation.**  The function and unit are validated only when
+  they are looked up.  Each FastPath call is made directly to the
+  driver function with whatever values are in the registers, so the
+  caller must supply correct values.
+
+* **Use real unit numbers.**  The special console unit code (0x80) is
+  resolved to the current console unit only by the dispatcher.  The
+  CIOFN lookup accepts 0x80 and returns the function and data
+  addresses of the current console unit, but each FastPath call must
+  then pass the actual unit number in C, never 0x80.  Some functions,
+  such as [Function 0x07 -- Character Block Input (CIOBLKIN)] and
+  [Function 0x08 -- Character Block Output (CIOBLKOUT)], use the unit
+  number in C.  The actual console unit number is available in the
+  HBIOS Configuration Block field HCB_CONDEV (offset 0x12), which can
+  be read with [Function 0xFA -- System Peek (SYSPEEK)].  Note also
+  that a looked up address stays bound to the unit it was looked up
+  for, even if the console is later switched to a different unit.
+
+* **Stack in upper memory.**  The driver function runs on the
+  caller's stack while the HBIOS bank is selected in the lower 32K.
+  The stack must therefore be located in the upper 32K of the CPU
+  address space and must have enough space for the driver function.
+  The calling code itself may be anywhere, since the original bank is
+  restored before BNKCALL returns.
+
+* **Buffers in upper memory.**  While the driver function is running,
+  the lower 32K of the CPU address space is the HBIOS bank.  Any memory
+  that the driver function reads or writes directly (such as a buffer
+  pointed to by HL) must be located in the upper 32K, unless the
+  function itself accepts a bank id for the buffer.
+
+* **No serialization.**  FastPath calls do not take the HBIOS mutex
+  that serializes calls when HBIOS is built for a multitasking
+  environment (`HBIOS_MUTEX`).  In such an environment, the caller must
+  ensure that FastPath calls cannot overlap other HBIOS calls.
+
+* **Addresses are valid only for the running HBIOS.**  Unit
+  assignments and driver addresses do not change after HBIOS
+  initialization, so they may be looked up once and reused.  However,
+  they may change if HBIOS is rebuilt or reloaded, so an application
+  should perform the lookups each time it starts rather than storing
+  them.
+
+Interrupts may remain enabled during FastPath calls, just as during
+normal HBIOS calls, since the HBIOS bank is prepared to handle them.
+
 ## Result Codes
 
 The following function result codes are defined generically for all 
@@ -893,6 +1023,20 @@ assigned during the boot process that identifies all character
 devices uniquely. A special value of 0x80 can be used for the Character 
 Unit to refer to the current console device.
 
+**FastPath:** Any CIO function may also be called directly in the
+driver, bypassing the HBIOS function dispatcher, after looking up its
+address with [SYSGET Subfunction 0x01 -- Get Serial Unit Function
+(CIOFN)].  See [FastPath Function Invocation] for how to do this and
+the constraints that apply.  In particular, when a CIO function is
+called this way:
+
+* C must contain the actual Character Unit number.  The special
+  console unit code (0x80) is resolved only by the normal HBIOS
+  function dispatcher, so it cannot be used.
+
+* IY must contain the Unit Data Address returned by SYSGET CIOFN, as
+  for any direct call to a driver function.
+
 All character units are assigned a Device Type ID which indicates
 the specific hardware device driver that handles the unit.  The table
 below enumerates these values.
@@ -901,7 +1045,7 @@ below enumerates these values.
 |-----------------|-------:|------------------------------------------|--------------|
 | CIODEV_UART     | 0x00   | 16C550 Family Serial Interface           | uart.asm     |
 | CIODEV_ASCI     | 0x01   | Z180 Built-in Serial Ports               | asci.asm     |
-| CIODEV_TERM     | 0x02   | Terminal                                 | ansi.asm     |
+| CIODEV_TERM     | 0x02   | Reserved (formerly Terminal)             | --           |
 | CIODEV_PRPCON   | 0x03   | PropIO Serial Console Interface          | prp.asm      |
 | CIODEV_PPPCON   | 0x04   | ParPortProp Serial Console Interface     | ppp.asm      |
 | CIODEV_SIO      | 0x05   | Zilog Serial Port Interface              | sio.asm      |
@@ -915,7 +1059,12 @@ below enumerates these values.
 | CIODEV_ESPSER   | 0x0D   | ESP32 Serial Port                        | esp.asm      |
 | CIODEV_SCON     | 0x0E   | S100 Console                             | scon.asm     |
 | CIODEV_SSER     | 0x0F   | Simple Serial Console                    | sser.asm     |
-| CIODEV_EZ80UART | 0x10   | eZ80 Built-in UART0 Interface            | ez80uart.asm | 
+| CIODEV_EZ80UART | 0x10   | eZ80 Built-in UART0 Interface            | ez80uart.asm |
+| CIODEV_DLPSER   | 0x11   | S100 Serial-IO DLP-USB Interface         | dlpser.asm   |
+| CIODEV_TSER     | 0x12   | S100 Trion FPGA Serial Interface         | tser.asm     |
+| CIODEV_SCC      | 0x13   | Zilog SCC Serial Interface               | scc.asm      |
+| CIODEV_TTY      | 0x14   | TTY Terminal Emulation                   | tty.asm      |
+| CIODEV_ANSI     | 0x15   | ANSI Terminal Emulation                  | ansi.asm     |
 
 Character devices can usually be configured with line characteristics
 such as speed, framing, etc. A word value (16 bit) is used to describe
@@ -1032,11 +1181,25 @@ by the driver in this function call.
 | **Entry Parameters**                   | **Returned Values**                    |
 |----------------------------------------|----------------------------------------|
 | B: 0x05                                | A: Status                              |
-| C: Character Unit                      | DE: Line Characteristics               |
+| C: Character Unit                      | DE: Configuration                      |
 
-Returns the current Line Characteristics (DE) of the specified Character
- Unit (C). The definition of the line characteristics value is described
- above. The returned status (A) is a standard HBIOS result code.
+This function returns the Configuration (DE) of the CIO device
+specified in C.  The format of the configuration information is
+dependent on the port type of the device as indicated by the 2 high
+order bits returned in C of the CIODEVICE function.
+
+* **RS-232 (00)**: Returns the current Line Characteristics (DE) of the 
+  specified Character Unit (C). The definition of the line characteristics 
+  value is described above. The returned status (A) is a standard HBIOS 
+  result code.
+
+* **Parallel (01)**: Not yet defined.  Currently returns $FFFF.
+
+* **Terminal (10)**: Not yet defined.  Currently returns $FFFF.
+
+* **Terminal Emulation (11)**: Returns the current Video Unit (D) and 
+  Keyboard Unit (E) of the specified Character Unit (C).  The value $FF is 
+  returned for an unassigned unit.
 
 ### Function 0x06 -- Character I/O Device (CIODEVICE)
 
@@ -1052,9 +1215,13 @@ Returns the current Line Characteristics (DE) of the specified Character
 Returns device information for the specified Character Unit (C).  The 
 status (A) is a standard HBIOS result code.
 
-The two high bits of Device Attribute (C) are: 00 = RS/232, 01 = Terminal,
-10 = Parallel.  The remaining bits should be ignored and are used
-internally.
+The two high bits of Device Attribute (C) are the port type: 00 =
+RS/232, 01 = Parallel, 10 = Terminal, 11 = Terminal Emulation.  Bit 7
+is set for both kinds of terminal.  A Terminal (10) is a device that
+implements the terminal itself, such as a Propeller console.  A
+Terminal Emulation (11) unit is a terminal emulation module that uses
+a Video Unit and a Keyboard Unit (e.g., ANSI, TTY).  The remaining bits
+should be ignored and are used internally.
 
 Device Type (D) indicates the specific hardware driver that handles the 
 specified Character Unit.  Values are listed at the start of this 
@@ -1069,6 +1236,86 @@ indicates the starting port address of the hardware interface that is
 servicing the specified unit.  Both of these values are considered
 driver specific.  Refer to the associated hardware driver for the
 values used.
+
+### Function 0x07 -- Character Block Input (CIOBLKIN)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0x07                                | A: Status                              |
+| C: Character Unit                      | D: Bytes Read                          |
+| E: Maximum Bytes (0-255)               | E: Bytes Remaining                     |
+| HL: Buffer Address                     | HL: Next Buffer Address                |
+
+Read the characters that are already waiting in the input buffer of the
+specified Character Unit (C) into the Buffer (HL), up to Maximum Bytes
+(E).  This function never waits: it returns as soon as no more
+characters are available or Maximum Bytes have been read.  The number of
+characters actually read is returned in Bytes Read (D), which is 0 if
+no characters were waiting.  Bytes Remaining (E) is the number of
+unused buffer positions (Maximum Bytes minus Bytes Read), and Next
+Buffer Address (HL) points to the buffer position following the last
+character read (Buffer Address plus Bytes Read).  A caller can
+therefore keep filling the same buffer by calling again with the
+returned E and HL.  The returned Status (A) is a standard HBIOS result
+code.
+
+This function performs the work of repeated CIOIST/CIOIN calls in a
+single HBIOS call, so the overhead of invoking HBIOS (including the
+memory bank switches) is incurred once per block instead of once per
+character.  It is most effective when characters have accumulated in
+the unit's input buffer, such as with interrupt driven receive.
+
+The Buffer (HL) must be located in common memory (0x8000 or above).  If
+it is not, the Status (A) is -6 (parameter out of range) and no
+characters are read.  The caller must ensure that the buffer does
+not extend into the HBIOS proxy area at the top of memory.
+
+If a driver error occurs, the Status (A) is the error code, Bytes
+Read (D) is the number of characters successfully read before the
+error, and Bytes Remaining (E) and Next Buffer Address (HL) are
+consistent with it.  If the Character Unit (C) is not valid, the
+Status (A) is -4 (invalid unit number) and the values of D, E and HL
+are undefined.
+
+### Function 0x08 -- Character Block Output (CIOBLKOUT)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0x08                                | A: Status                              |
+| C: Character Unit                      | D: Bytes Written                       |
+| E: Byte Count (0-255)                  | E: Bytes Remaining                     |
+| HL: Buffer Address                     | HL: Next Buffer Address                |
+
+Send up to Byte Count (E) characters from the Buffer (HL) via the
+specified Character Unit (C).  This function never waits: characters
+are sent only while the unit reports that it can accept one, and the
+function returns as soon as it cannot, or when all characters have been
+sent.  The number of characters actually sent is returned in Bytes
+Written (D), which is 0 if the unit could not accept any.  Bytes
+Remaining (E) is the number of characters not yet sent (Byte Count
+minus Bytes Written), and Next Buffer Address (HL) points to the next
+character to send (Buffer Address plus Bytes Written).  To send the
+rest of the buffer, the caller can simply call again with the returned
+E and HL until Bytes Remaining is 0.  The returned Status (A) is a
+standard HBIOS result code.
+
+The unit's output status (as returned by CIOOST) is checked before
+every character.  A unit whose hardware or driver has an output buffer
+may therefore accept many characters in one call, while a unit that
+can hold only one character at a time will typically accept a single
+character per call.
+
+The Buffer (HL) must be located in common memory (0x8000 or above).  If
+it is not, the Status (A) is -6 (parameter out of range) and no
+characters are sent.  The caller must ensure that the buffer does
+not extend into the HBIOS proxy area at the top of memory.
+
+If a driver error occurs, the Status (A) is the error code, Bytes
+Written (D) is the number of characters successfully sent before the
+error, and Bytes Remaining (E) and Next Buffer Address (HL) are
+consistent with it, so HL points to the character that could not be
+sent.  If the Character Unit (C) is not valid, the Status (A) is -4
+(invalid unit number) and the values of D, E and HL are undefined.
 
 `\clearpage`{=latex}
 
@@ -1789,8 +2036,7 @@ HBIOS state change.  At this time the the events are:
 ## Video Display Adapter (VDA)
 
 The VDA functions are provided as a common interface to Video Display
-Adapters. Not all VDAs will include keyboard hardware. In this case, the
-keyboard functions should return a failure status.
+Adapters.  Keyboard functions have been moved to their own function group.
 
 All video units are assigned a Device Type ID which indicates
 the specific hardware device driver that handles the unit.  The table
@@ -1863,28 +2109,6 @@ Attribute byte values are constructed using the following bit encoding:
 | 2       | Reverse    |
 | 1       | Underline  |
 | 0       | Blink      |
-
-The following codes are returned by a keyboard read to signify non-ASCII
-keystrokes:
-
-| **Value** | **Keystroke** | **Value** | **Keystroke** |
-|----------:|---------------|----------:|---------------|
-| 0xE0      | F1            | 0xF0      | Insert        |
-| 0xE1      | F2            | 0xF1      | Delete        |
-| 0xE2      | F3            | 0xF2      | Home          |
-| 0xE3      | F4            | 0xF3      | End           |
-| 0xE4      | F5            | 0xF4      | PageUp        |
-| 0xE5      | F6            | 0xF5      | PadeDown      |
-| 0xE6      | F7            | 0xF6      | UpArrow       |
-| 0xE7      | F8            | 0xF7      | DownArrow     |
-| 0xE8      | F9            | 0xF8      | LeftArrow     |
-| 0xE9      | F10           | 0xF9      | RightArrow    |
-| 0xEA      | F11           | 0xFA      | Power         |
-| 0xEB      | F12           | 0xFB      | Sleep         |
-| 0xEC      | SysReq        | 0xFC      | Wake          |
-| 0xED      | PrintScreen   | 0xFD      | Break         |
-| 0xEE      | Pause         | 0xFE      |               |
-| 0xEF      | App           | 0xFF      |               |
 
 ### Function 0x40 -- Video Initialize (VDAINI)
 
@@ -2121,93 +2345,19 @@ scroll the entire screen contents.  New lines revealed during the scroll
 character attribute and color.  The cursor position will **not** be 
 updated.  The Status (A) is a standard HBIOS result code.
 
-### Function 0x4C -- Video Keyboard Status (VDAKST)
+### Function 0x4C -- Read a character at current video position (VDARDC)
 
 | **Entry Parameters**                   | **Returned Values**                    |
 |----------------------------------------|----------------------------------------|
-| B: 0x4C                                | A: Status / Codes Pending              |
-| C: Video Unit                          |                                        |
-
-Return a count of the number of key Codes Pending (A) in the keyboard 
-buffer for the specified Video Unit (C). If it is not possible to 
-determine the actual number in the buffer, it is acceptable to return 1 
-to indicate there are key codes available to read and 0 if there are 
-none available.
-
-The value returned in register A is used as both a Status (A) code and 
-the return value. Negative values (bit 7 set) indicate a standard HBIOS 
-result (error) code.  Otherwise, the return value represents the number 
-of key codes pending.
-
-### Function 0x4D -- Video Keyboard Flush (VDAKFL)
-
-| **Entry Parameters**                   | **Returned Values**                    |
-|----------------------------------------|----------------------------------------|
-| B: 0x4D                                | A: Status                              |
-| C: Video Unit                          |                                        |
-
-If a keyboard buffer is in use on the Video Unit (C) specified, it 
-should be purged and all contents discarded.  The Status (A) is a 
-standard HBIOS result code.
-
-### Function 0x4E -- Video Keyboard Read (VDAKRD)
-
-| **Entry Parameters**                   | **Returned Values**                    |
-|----------------------------------------|----------------------------------------|
-| B: 0x4E                                | A: Status                              |
-| C: Video Unit                          | C: Scancode                            |
-|                                        | D: Keystate                            |
-|                                        | E: Keycode                             |
-
-Read the next key data from keyboard of the specified Video Unit (C). If
-a keyboard buffer is used, return the next Keycode in the buffer. If 
-no key data is available, this function will wait indefinitely for a 
-keypress.  The Status (A) is a standard HBIOS result code.
-
-The Scancode (C) value is the raw scancode from the keyboard for the 
-keypress. Scancodes are optional and may not be implemented by the
-driver.  The Scancode values are driver dependent.  In the case of a
-PS/2 keyboard driver, they should be the PS/2 scancode.  Other keyboard
-drivers may return values appropriate for their specific keyboard.  If
-the driver does not implement this, it should return 0 in C.
-
-The Keystate (D) is a bitmap representing the value of all modifier keys
-and shift states as they existed at the time of the keystroke. The 
-bitmap is defined as:
-
-| **Bit** | **Keystate Indication**          |
-|---------|----------------------------------|
-| 7       | Key pressed was from the num pad |
-| 6       | Caps Lock was active             |
-| 5       | Num Lock was active              |
-| 4       | Scroll Lock was active           |
-| 3       | Windows key was held down        |
-| 2       | Alt key was held down            |
-| 1       | Control key was held down        |
-| 0       | Shift key was held down          |
-
-Not all of these bits may be relevant for all keyboards.  Any bit that
-is not relevant should be returned as 0.
-
-The Keycode (E) is generally returned as appropriate ASCII values, if 
-possible. Special keys, like function keys and arrows, are returned as 
-reserved codes as described at the start of this section.
-
-`\clearpage`{=latex}
-
-### Function 0x4F -- Read a character at current video position (VDARDC)
-
-| **Entry Parameters**                   | **Returned Values**                    |
-|----------------------------------------|----------------------------------------|
-| B: 0x4F                                | A: Status                              |
+| B: 0x4C                                | A: Status                              |
 | C: Video Unit                          | E: Character                           |
 |                                        | B: Color                               |
-|                                        | E: Attribute                           |
+|                                        | C: Attribute                           |
 
 This function will return the character data from the current cursor 
 position of the display of the specified Video Unit (C).  The data 
 returned includes the Character (E) value, the Color (B), and the 
-Attribute (E) corresponding to the current cursor position. If the 
+Attribute (C) corresponding to the current cursor position. If the 
 display does not support colors or attributes then this function will 
 return color white on black with no attributes.  The ability to perform 
 this function may not be available for all video devices. The Status (A)
@@ -2506,7 +2656,7 @@ backpacks, etc.) without duplicating bus-master protocol code per
 client program.
 
 Unlike the other function classes, there is only ever one logical I2C
-bus, so the I2C Unit number (C) is always 0. Two mutually-exclusive
+bus, so the I2C Unit number (C) is always 0. Three mutually-exclusive
 backend drivers exist and are selected at build time, at most one is
 ever present on a given ROM image.
 Future plans may include multiple bus masters and multiple busses per
@@ -2517,8 +2667,9 @@ bus master.
 | (PCF8584)       | 1      | NXP PCF8584 I2C bus controller             | i2cpcf.asm |
 | (bitbang)       | 2      | Software bit-banged I2C                    | i2cbit.asm |
 |                 |        | (SC137/SC608/SC704 I2C bus master modules) |            |
+| (eZ80)          | 3      | eZ80 on-chip I2C controller, 100kHz        | i2cez80.asm|
 
-Both backends expose the exact same function set below, so a program
+All backends expose the exact same function set below, so a program
 written against these functions runs unmodified regardless of which
 physical bus-master chip is actually installed, confirmed in
 practice by swapping the physical board and re-running an unmodified
@@ -2527,7 +2678,7 @@ any, is actually present before use.
 
 **These functions do not return a standard HBIOS result code.** Status
 (A) is I2C-protocol-specific instead, and **the two backends do not
-support the same set of status codes**, the bit-bang backend has no
+support the same set of status codes**. The bit-bang backend has no
 internal polling or timeout logic at all, so several codes that are
 real on the PCF8584 backend can never occur on the bit-bang backend:
 
@@ -2587,7 +2738,25 @@ be possible on START; only DEVICE, START, and BUSBUSY check for the
 ERR_NOHW case, so REPSTART/WRITE/XFER can only see the real-timeout
 0xFF, never ERR_NOHW.
 
-**READ (0x64) never returns Status=1 (NAK) on either backend** a
+#### Status codes -- eZ80 on-chip backend (i2cez80.asm)
+
+| **Function**  | **0**         | **1** | **2**     | **4**            | **ERR_NOHW** | **0xFF** |
+|---------------|---------------|-------|-----------|------------------|--------------|----------|
+| 0x60 DEVICE   | OK, HW OK     | --    | --        | --               | HW failed    | --       |
+| 0x61 START    | OK            | NAK   | bus error | lost arbitration | HW failed    | timeout  |
+| 0x62 REPSTART | OK            | NAK   | bus error | lost arbitration | --           | timeout  |
+| 0x63 WRITE    | OK            | NAK   | bus error | lost arbitration | --           | timeout  |
+| 0x64 READ     | OK            | --    | bus error | lost arbitration | --           | timeout  |
+| 0x65 XFER     | OK            | NAK   | bus error | lost arbitration | --           | timeout  |
+| 0x66 BUSBUSY  | free (always) | --    | --        | --               | HW failed    | --       |
+| 0x67 STOP     | OK (always)   | --    | --        | --               | --           | --       |
+
+Status=4 (lost arbitration) exists only on this backend. After Status=2,
+4 or 0xFF, later steps of the same transaction return that status
+without touching the bus; STOP ends it as usual. Status=3 cannot occur:
+a bus held by another master shows up as a START timeout (0xFF).
+
+**READ (0x64) never returns Status=1 (NAK) on any backend** a
 read has no acknowledge direction to fail the way a write does; the
 master sends ACK/NAK to the slave during a read, not the reverse.
 **On bit-bang, READ also never returns ERR_NOHW** unlike START/DEVICE,
@@ -2633,11 +2802,11 @@ HBIOS B=67 C=00 E=$00     ; Stop condition, single stop
 
 ### Function 0x60 -- I2C Device (I2CDEVICE)
 
-| **Entry Parameters** | **Returned Values**               |
-|----------------------|-----------------------------------|
-| B: 0x60              | A: Status                         |
-| C: I2C Unit (0x00)   | B: Backend (1=PCF8584, 2=bitbang) |
-|                      | HL: Device I/O Base Address       |
+| **Entry Parameters** | **Returned Values**                       |
+|----------------------|-------------------------------------------|
+| B: 0x60              | A: Status                                 |
+| C: I2C Unit (0x00)   | B: Backend (1=PCF8584, 2=bitbang, 3=eZ80) |
+|                      | HL: Device I/O Base Address               |
 
 Reports whether an I2C bus master is configured and, if so, which
 backend and base I/O port it uses. Status (A) is 0 if a backend is
@@ -2764,6 +2933,138 @@ nonzero, a second STOP is issued immediately after the first, some
 devices have been observed to need two STOPs in succession to fully
 clear their internal state after certain transactions. Most devices
 only need a single STOP (E=0).
+
+`\clearpage`{=latex}
+
+## Keyboard Interface (KBD)
+
+The keyboard function group provides a common interface to keyboard
+hardware.
+
+All keyboard units are assigned a Device Type ID which indicates
+the specific hardware device driver that handles the unit.  The table
+below enumerates their values.
+
+| **Device Type** | **ID** | **Description**                            | **Driver** |
+|-----------------|-------:|--------------------------------------------|------------|
+| KBDDEV_PSK      | 0x00   | 8242-based PS/2 Keyboard Interface         | psk.asm    |
+| KBDDEV_PPK      | 0x01   | 8255-based Keyboard Interface              | ppk.asm    |
+| KBDDEV_MKY      | 0x02   | MSX Keyboard Interface                     | mky.asm    |
+| KBDDEV_NABUKB   | 0x03   | NABU Keyboard Interface                    | nabukb.asm |
+| KBDDEV_USBKYB   | 0x04   | USB Keyboard Interface                     | usbkyb.asm |
+| KBDDEV_TKY      | 0x05   | S100 FPGA Keyboard Interface               | tky.asm    |
+| KBDDEV_KEMOJO   | 0x06   | KEMOJO AVR-based Keyboard Interface        | kemojo.asm |
+
+The following codes are returned by a keyboard read to signify non-ASCII
+keystrokes (if supported by the keyboard):
+
+| **Value** | **Keystroke** | **Value** | **Keystroke** |
+|----------:|---------------|----------:|---------------|
+| 0xE0      | F1            | 0xF0      | Insert        |
+| 0xE1      | F2            | 0xF1      | Delete        |
+| 0xE2      | F3            | 0xF2      | Home          |
+| 0xE3      | F4            | 0xF3      | End           |
+| 0xE4      | F5            | 0xF4      | PageUp        |
+| 0xE5      | F6            | 0xF5      | PageDown      |
+| 0xE6      | F7            | 0xF6      | UpArrow       |
+| 0xE7      | F8            | 0xF7      | DownArrow     |
+| 0xE8      | F9            | 0xF8      | LeftArrow     |
+| 0xE9      | F10           | 0xF9      | RightArrow    |
+| 0xEA      | F11           | 0xFA      | Power         |
+| 0xEB      | F12           | 0xFB      | Sleep         |
+| 0xEC      | SysReq        | 0xFC      | Wake          |
+| 0xED      | PrintScreen   | 0xFD      | Break         |
+| 0xEE      | Pause         | 0xFE      |               |
+| 0xEF      | App           | 0xFF      |               |
+
+### Function 0x70 -- Keyboard Status (KBDSTAT)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0x70                                | A: Status / Codes Pending              |
+| C: Keyboard Unit                       |                                        |
+
+Return a count of the number of key Codes Pending (A) in the keyboard 
+buffer for the specified Keyboard Unit (C). If it is not possible to 
+determine the actual number in the buffer, it is acceptable to return 1 
+to indicate there are key codes available to read and 0 if there are 
+none available.
+
+The value returned in register A is used as both a Status (A) code and 
+the return value. Negative values (bit 7 set) indicate a standard HBIOS 
+result (error) code.  Otherwise, the return value represents the number 
+of key codes pending.
+
+### Function 0x71 -- Keyboard Flush (KBDFLUSH)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0x71                                | A: Status                              |
+| C: Keyboard Unit                       |                                        |
+
+If a keyboard buffer is in use on the Keyboard Unit (C) specified, it 
+should be purged and all contents discarded.  The Status (A) is a 
+standard HBIOS result code.
+
+### Function 0x72 -- Keyboard Read (KBDREAD)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0x72                                | A: Status                              |
+| C: Keyboard Unit                       | C: Scancode                            |
+|                                        | D: Keystate                            |
+|                                        | E: Keycode                             |
+
+Read the next key data from the specified Keyboard Unit (C). If
+a keyboard buffer is used, return the next Keycode in the buffer. If 
+no key data is available, this function will wait indefinitely for a 
+keypress.  The Status (A) is a standard HBIOS result code.
+
+The Scancode (C) value is the raw scancode from the keyboard for the 
+keypress. Scancodes are optional and may not be implemented by the
+driver.  The Scancode values are driver dependent.  In the case of a
+PS/2 keyboard driver, they should be the PS/2 scancode.  Other keyboard
+drivers may return values appropriate for their specific keyboard.  If
+the driver does not implement this, it should return 0 in C.
+
+The Keystate (D) is a bitmap representing the value of all modifier keys
+and shift states as they existed at the time of the keystroke. The 
+bitmap is defined as:
+
+| **Bit** | **Keystate Indication**          |
+|---------|----------------------------------|
+| 7       | Key pressed was from the num pad |
+| 6       | Caps Lock was active             |
+| 5       | Num Lock was active              |
+| 4       | Scroll Lock was active           |
+| 3       | Windows key was held down        |
+| 2       | Alt key was held down            |
+| 1       | Control key was held down        |
+| 0       | Shift key was held down          |
+
+Not all of these bits may be relevant for all keyboards.  Any bit that
+is not relevant should be returned as 0.
+
+The Keycode (E) is generally returned as appropriate ASCII values, if 
+possible. Special keys, like function keys and arrows, are returned as 
+reserved codes as described at the start of this section.
+
+### Function 0x73 -- Keyboard Device (KBDDEVICE)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0x73                                | A: Status                              |
+| C: Keyboard Unit                       | C: Device Attributes                   |
+|                                        | D: Device Type                         |
+|                                        | E: Device Number                       |
+
+Reports device information about the specified Keyboard Unit (C).  The 
+Status (A) is a standard HBIOS result code.
+
+Device Type (D) indicates the specific hardware driver that handles the 
+specified Keyboard Unit (C).  Values are listed at the start of this 
+section. Device Number (E) indicates the physical device number assigned
+per driver.
 
 `\clearpage`{=latex}
 
@@ -2895,7 +3196,8 @@ The hardware Platform (L) is identified as follows:
 | PLT_N8PC      |     26 | MSX-like Z180 ATX SBC                   |
 | PLT_RC2014    |     27 | Official RC2014 Z80 Kits                |
 | PLT_MECB      |     28 | Digicool Things MECB Kits               |
-| PLT_MRZ80     |     29 | MiSTer FPGA system                      |
+| PLT_MRZ80     |     29 | MiSTer FPGA                             |
+
 
 For more information on these platforms see $doc_hardware$
 
@@ -3061,7 +3363,36 @@ This function can be used to speed up HBIOS calls by looking up the
 function and data address for a specific driver function.  After this,
 the caller can use interbank calls directly to the function in the
 driver which bypasses the overhead of the normal function invocation
-lookup.
+lookup.  See [FastPath Function Invocation] for how to make these calls
+and the constraints that apply.
+
+#### SYSGET Subfunction 0x03 -- Get Character Unit Tag (CIOTAG)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0xF8                                | A: Status                              |
+| C: 0x03                                |                                        |
+| E: Unit                                |                                        |
+| HL: Buffer Address                     |                                        |
+
+This function copies the device name of the specified Character Unit
+(E) into the caller's buffer at Buffer Address (HL).  The device name
+is the driver tag, which is the device type name the driver uses for
+its devices, such as "UART", "ASCI", or "SIO", followed by the Device
+Number returned by [Function 0x06 -- Character I/O Device (CIODEVICE)].
+It is the device name displayed by RomWBW (e.g., "UART0").
+
+A Unit (E) value of 0x80 refers to the current console unit.
+
+The device name is the driver tag followed by the Device Number in
+decimal with no leading zeroes.  If the driver has not yet assigned a
+Device Number to the unit, the name is the driver tag alone.  The name
+is copied with a null (0) terminator.  Driver tags are at most 12
+characters, so the name is at most 15 characters and the buffer must
+be at least 16 bytes.  All 16 bytes of the buffer are written; the
+bytes after the terminator are undefined.  The buffer is in the bank
+that was active when the function was invoked.  The returned Status
+(A) is a standard HBIOS result code.
 
 #### SYSGET Subfunction 0x10 -- Get Disk Device Unit Count (DIOCNT)
 
@@ -3096,6 +3427,36 @@ function and data address for a specific driver function.  After this,
 the caller can use interbank calls directly to the function in the
 driver which bypasses the overhead of the normal function invocation
 lookup.
+
+#### SYSGET Subfunction 0x13 -- Get Disk Unit Tag (DIOTAG)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0xF8                                | A: Status                              |
+| C: 0x13                                |                                        |
+| E: Unit                                |                                        |
+| HL: Buffer Address                     |                                        |
+
+This function copies the device name of the specified Disk Unit (E)
+into the caller's buffer at Buffer Address (HL).  The device name is
+the driver tag, which is the device type name the driver uses for its
+devices, such as "IDE", "SD", or "RF", followed by the Device Number
+returned by [Function 0x17 -- Disk Device (DIODEVICE)].  It is the
+device name displayed by RomWBW (e.g., "IDE0").
+
+The device name is the driver tag followed by the Device Number in
+decimal with no leading zeroes.  If the driver has not yet assigned a
+Device Number to the unit, the name is the driver tag alone.  The name
+is copied with a null (0) terminator.  Driver tags are at most 12
+characters, so the name is at most 15 characters and the buffer must
+be at least 16 bytes.  All 16 bytes of the buffer are written; the
+bytes after the terminator are undefined.  The buffer is in the bank
+that was active when the function was invoked.  The returned Status
+(A) is a standard HBIOS result code.
+
+Subfunction 0x12 is not used for this function.  It is reserved for
+backward compatibility with an earlier version of
+[Function 0xE0 -- Calculate Slice (EXTSLICE)].
 
 #### SYSGET Subfunction 0x20 -- Get RTC Device Unit Count (RTCCNT)
 
@@ -3141,6 +3502,32 @@ the caller can use interbank calls directly to the function in the
 driver which bypasses the overhead of the normal function invocation
 lookup.
 
+#### SYSGET Subfunction 0x43 -- Get Video Unit Tag (VDATAG)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0xF8                                | A: Status                              |
+| C: 0x43                                |                                        |
+| E: Unit                                |                                        |
+| HL: Buffer Address                     |                                        |
+
+This function copies the device name of the specified Video Unit (E)
+into the caller's buffer at Buffer Address (HL).  The device name is
+the driver tag, which is the device type name the driver uses for its
+devices, such as "VGA", "CVDU", or "TMS", followed by the Device Number
+returned by [Function 0x43 -- Video Device (VDADEV)].  It is the
+device name displayed by RomWBW (e.g., "VGA0").
+
+The device name is the driver tag followed by the Device Number in
+decimal with no leading zeroes.  If the driver has not yet assigned a
+Device Number to the unit, the name is the driver tag alone.  The name
+is copied with a null (0) terminator.  Driver tags are at most 12
+characters, so the name is at most 15 characters and the buffer must
+be at least 16 bytes.  All 16 bytes of the buffer are written; the
+bytes after the terminator are undefined.  The buffer is in the bank
+that was active when the function was invoked.  The returned Status
+(A) is a standard HBIOS result code.
+
 #### SYSGET Subfunction 0x50 -- Get Sound Device Unit Count (SNDCNT)
 
 | **Entry Parameters**                   | **Returned Values**                    |
@@ -3174,6 +3561,92 @@ function and data address for a specific driver function.  After this,
 the caller can use interbank calls directly to the function in the
 driver which bypasses the overhead of the normal function invocation
 lookup.
+
+#### SYSGET Subfunction 0x53 -- Get Sound Unit Tag (SNDTAG)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0xF8                                | A: Status                              |
+| C: 0x53                                |                                        |
+| E: Unit                                |                                        |
+| HL: Buffer Address                     |                                        |
+
+This function copies the device name of the specified Sound Unit (E)
+into the caller's buffer at Buffer Address (HL).  The device name is
+the driver tag, which is the device type name the driver uses for its
+devices, such as "AY", "SN", or "SPK", followed by the Device Number
+returned by [Function 0x57 -- Sound Device (SNDDEVICE)].  It is the
+device name displayed by RomWBW (e.g., "AY0").
+
+The device name is the driver tag followed by the Device Number in
+decimal with no leading zeroes.  If the driver has not yet assigned a
+Device Number to the unit, the name is the driver tag alone.  The name
+is copied with a null (0) terminator.  Driver tags are at most 12
+characters, so the name is at most 15 characters and the buffer must
+be at least 16 bytes.  All 16 bytes of the buffer are written; the
+bytes after the terminator are undefined.  The buffer is in the bank
+that was active when the function was invoked.  The returned Status
+(A) is a standard HBIOS result code.
+
+#### SYSGET Subfunction 0x70 -- Get Keyboard Device Unit Count (KBDCNT)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0xF8                                | A: Status                              |
+| C: 0x70                                | E: Count                               |
+
+Return the Count (E) of keyboard device units.  The Status (A) is a 
+standard HBIOS result code.
+
+#### SYSGET Subfunction 0x71 -- Get Keyboard Unit Function (KBDFN)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0xF8                                | A: Status                              |
+| C: 0x71                                | HL: Function Address                   |
+| D: Function                            | DE: Unit Data Address                  |
+| E: Unit                                |                                        |
+
+This function will lookup the actual driver function address and
+unit data address inside the HBIOS driver.  On entry, place the
+KBD function number to lookup in D and the KBD unit number in E.
+On return, HL will contain the address of the requested function
+in the HBIOS driver (in the HBIOS bank).  DE will contain the
+associated unit data address (also in the HBIOS bank).  See
+Appendix A for details.  The returned Status (A) is a standard HBIOS 
+result code.
+
+This function can be used to speed up HBIOS calls by looking up the
+function and data address for a specific driver function.  After this,
+the caller can use interbank calls directly to the function in the
+driver which bypasses the overhead of the normal function invocation
+lookup.
+
+#### SYSGET Subfunction 0x73 -- Get Keyboard Unit Tag (KBDTAG)
+
+| **Entry Parameters**                   | **Returned Values**                    |
+|----------------------------------------|----------------------------------------|
+| B: 0xF8                                | A: Status                              |
+| C: 0x73                                |                                        |
+| E: Unit                                |                                        |
+| HL: Buffer Address                     |                                        |
+
+This function copies the device name of the specified Keyboard Unit
+(E) into the caller's buffer at Buffer Address (HL).  The device name
+is the driver tag, which is the device type name the driver uses for
+its devices, such as "PPK", "PSK", or "MKY", followed by the Device
+Number returned by [Function 0x73 -- Keyboard Device (KBDDEVICE)].  It
+is the device name displayed by RomWBW (e.g., "PPK0").
+
+The device name is the driver tag followed by the Device Number in
+decimal with no leading zeroes.  If the driver has not yet assigned a
+Device Number to the unit, the name is the driver tag alone.  The name
+is copied with a null (0) terminator.  Driver tags are at most 12
+characters, so the name is at most 15 characters and the buffer must
+be at least 16 bytes.  All 16 bytes of the buffer are written; the
+bytes after the terminator are undefined.  The buffer is in the bank
+that was active when the function was invoked.  The returned Status
+(A) is a standard HBIOS result code.
 
 #### SYSGET Subfunction 0xC0 -- Get Switches (SWITCH)
 
@@ -3450,9 +3923,11 @@ returned.  The returned Status (A) is a standard HBIOS result code.
 
 The function will attempt to set the CPU speed based on the Clock Mult 
 (L) value: 0=Half, 1=Full, 2=Double.  Memory Wait States (D) and I/O 
-Wait States (E) will be set if possible.  The value of Memory Wait 
-States (D) is the actual number of wait states, not the number of wait 
-states added.
+Wait States (E) will be set if possible.  The Wait States values
+represent the total wait states including any wait states added
+implicitly by the CPU.  For example, on a Z180, there is 1 I/O wait
+state added implicitly by the CPU and you can add up to 3 more.  The
+valid value of I/O Wait States in this case is 1-4.
 
 Some peripherals are dependent on the CPU speed.  For example, the Z180
 ASCI baud rate and system timer are derived from the CPU speed.  The
@@ -3847,7 +4322,7 @@ FPLED_INV	.SET	FALSE		; INVERTED LED BITS
 
 Instead of an 8-bit I/O port, the front panel LEDs and switches can be driven
 over I2C through a single TCA9555 I/O expander. This requires a working I2C
-bus master already enabled (`I2CPCFENABLE` or `I2CBITENABLE`).
+bus master already enabled (`I2CPCFENABLE`, `I2CBITENABLE` or `I2CEZ80ENABLE`).
 
 ```
 FP_USE_I2C	.SET	TRUE		; DRIVE FRONT PANEL OVER I2C

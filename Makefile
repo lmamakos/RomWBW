@@ -1,4 +1,4 @@
-.PHONY: tools source clean clobber diff transpile-c-code dist distlog
+.PHONY: tools source clean clobber diff transpile-c-code dist distlog config showconfig checkconfig
 
 .SHELLFLAGS = -ce
 
@@ -21,12 +21,21 @@ clobber: clean
 diff:
 	$(MAKE) --directory Source diff
 
+config:
+	$(MAKE) --directory Source/HBIOS config
+
+showconfig:
+	$(MAKE) --directory Source/HBIOS showconfig
+
+checkconfig:
+	$(MAKE) --directory Source/HBIOS checkconfig
+
 # Convert c code to assembly code
 transpile-c-code:
 	$(MAKE) -j --directory Source/HBIOS/ch376-native
 
 dist:
-	$(MAKE) ROM_PLATFORM=dist
+	$(MAKE) ROM=dist
 	$(MAKE) --directory Tools clean
 	$(MAKE) --directory Source clean
 
