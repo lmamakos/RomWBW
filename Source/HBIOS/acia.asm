@@ -54,6 +54,11 @@
 ; REQUIRED WHEN THE ACIA INT OUTPUT IS NOT WIRED TO THE CPU INT PIN.
 ACIA_INTS       .EQU    ACIAINTS & (INTMODE == 1)
 ;
+#IF ((ACIACNT < 1) | (ACIACNT > 4))
+        .ECHO   "*** ACIACNT MUST BE 1 TO 4 ***\n"
+        !!!     ; FORCE AN ASSEMBLY ERROR
+#ENDIF
+;
 ACIA_BUFSZ      .EQU    32              ; RECEIVE RING BUFFER SIZE
 ;
 ACIA_NONE       .EQU    0
@@ -187,6 +192,8 @@ ACIA_INIT1:
 ;
 ACIA0_INT:
 ACIA1_INT:
+ACIA2_INT:
+ACIA3_INT:
         CALL    PANIC                   ; NO RETURN
 ;
 #ENDIF
@@ -201,6 +208,22 @@ ACIA0_INT:
 ;
 ACIA1_INT:
         LD      IY,ACIA1_DDB            ; POINT TO ACIA1 DDB
+        JR      ACIA_INTRCV             ; TRY TO RECEIVE FROM IT AND RETURN
+;
+#ENDIF
+;
+#IF (ACIACNT >= 3)
+;
+ACIA2_INT:
+        LD      IY,ACIA2_DDB            ; POINT TO ACIA2 DDB
+        JR      ACIA_INTRCV             ; TRY TO RECEIVE FROM IT AND RETURN
+;
+#ENDIF
+;
+#IF (ACIACNT >= 4)
+;
+ACIA3_INT:
+        LD      IY,ACIA3_DDB            ; POINT TO ACIA3 DDB
         JR      ACIA_INTRCV             ; TRY TO RECEIVE FROM IT AND RETURN
 ;
 #ENDIF
@@ -733,6 +756,8 @@ ACIA_NEWCFG     .DW     0               ; TEMP STORE FOR NEW CFG
 ;
 ACIA0_RCVBUF    .EQU    0
 ACIA1_RCVBUF    .EQU    0
+ACIA2_RCVBUF    .EQU    0
+ACIA3_RCVBUF    .EQU    0
 ;
 #ELSE
 ;
@@ -755,6 +780,30 @@ ACIA1_TL        .DW     ACIA1_BUF       ; BUFFER TAIL POINTER
 ACIA1_BUF       .FILL   ACIA_BUFSZ,0    ; RECEIVE RING BUFFER
 ACIA1_BUFEND    .EQU    $               ; END OF BUFFER
 ACIA1_BUFSZ     .EQU    $ - ACIA1_BUF   ; SIZE OF RING BUFFER
+;
+#ENDIF
+;
+#IF (ACIACNT >= 3)
+;
+ACIA2_RCVBUF:
+ACIA2_BUFCNT    .DB     0               ; CHARACTERS IN RING BUFFER
+ACIA2_HD        .DW     ACIA2_BUF       ; BUFFER HEAD POINTER
+ACIA2_TL        .DW     ACIA2_BUF       ; BUFFER TAIL POINTER
+ACIA2_BUF       .FILL   ACIA_BUFSZ,0    ; RECEIVE RING BUFFER
+ACIA2_BUFEND    .EQU    $               ; END OF BUFFER
+ACIA2_BUFSZ     .EQU    $ - ACIA2_BUF   ; SIZE OF RING BUFFER
+;
+#ENDIF
+;
+#IF (ACIACNT >= 4)
+;
+ACIA3_RCVBUF:
+ACIA3_BUFCNT    .DB     0               ; CHARACTERS IN RING BUFFER
+ACIA3_HD        .DW     ACIA3_BUF       ; BUFFER HEAD POINTER
+ACIA3_TL        .DW     ACIA3_BUF       ; BUFFER TAIL POINTER
+ACIA3_BUF       .FILL   ACIA_BUFSZ,0    ; RECEIVE RING BUFFER
+ACIA3_BUFEND    .EQU    $               ; END OF BUFFER
+ACIA3_BUFSZ     .EQU    $ - ACIA3_BUF   ; SIZE OF RING BUFFER
 ;
 #ENDIF
 ;
@@ -807,6 +856,60 @@ ACIA1_DDB:
 ;
 	DEVECHO	"ACIA: IO="
 	DEVECHO	ACIA1BASE
+#IF (ACIA_INTS)
+	DEVECHO	", INTERRUPTS ENABLED"
+#ENDIF
+	DEVECHO	"\n"
+;
+#ENDIF
+;
+#IF (ACIACNT >= 3)
+;
+ACIA2_DDB:
+        ; ACIA MODULE C DEVICE DATA BLOCK
+        .DW     ACIA_FNTBL              ; DRIVER FUNCTION TABLE ADDRESS
+        .DB     'C'                     ; DRIVER TYPE
+        .DB     $FF                     ; HBIOS UNIT NUMBER (FILLED DYNAMICALLY, $FF=NONE)
+        .DB     0                       ; DRIVER UNIT NUMBER (SET DURING INIT)
+        .DB     ERR_NONE                ; DEVICE STATUS (HBIOS STATUS)
+        .DW     ACIA_STR_TAG            ; DRIVER TAG STRING PTR
+        .DW     ACIA2CFG                ; LINE CONFIGURATION
+        .DB     0                       ; ACIA TYPE (SET DURING INIT)
+        .DB     ACIA2BASE               ; BASE PORT
+        .DW     ACIA2_RCVBUF            ; POINTER TO RCV BUFFER STRUCT
+        .DW     ACIA2_INT                ; INT HANDLER POINTER
+        .DW     (ACIA2CLK / ACIA2DIV) & $FFFF   ; CLOCK FREQ AS
+        .DW     (ACIA2CLK / ACIA2DIV) >> 16     ; ... DWORD VALUE
+;
+	DEVECHO	"ACIA: IO="
+	DEVECHO	ACIA2BASE
+#IF (ACIA_INTS)
+	DEVECHO	", INTERRUPTS ENABLED"
+#ENDIF
+	DEVECHO	"\n"
+;
+#ENDIF
+;
+#IF (ACIACNT >= 4)
+;
+ACIA3_DDB:
+        ; ACIA MODULE D DEVICE DATA BLOCK
+        .DW     ACIA_FNTBL              ; DRIVER FUNCTION TABLE ADDRESS
+        .DB     'C'                     ; DRIVER TYPE
+        .DB     $FF                     ; HBIOS UNIT NUMBER (FILLED DYNAMICALLY, $FF=NONE)
+        .DB     0                       ; DRIVER UNIT NUMBER (SET DURING INIT)
+        .DB     ERR_NONE                ; DEVICE STATUS (HBIOS STATUS)
+        .DW     ACIA_STR_TAG            ; DRIVER TAG STRING PTR
+        .DW     ACIA3CFG                ; LINE CONFIGURATION
+        .DB     0                       ; ACIA TYPE (SET DURING INIT)
+        .DB     ACIA3BASE               ; BASE PORT
+        .DW     ACIA3_RCVBUF            ; POINTER TO RCV BUFFER STRUCT
+        .DW     ACIA3_INT                ; INT HANDLER POINTER
+        .DW     (ACIA3CLK / ACIA3DIV) & $FFFF   ; CLOCK FREQ AS
+        .DW     (ACIA3CLK / ACIA3DIV) >> 16     ; ... DWORD VALUE
+;
+	DEVECHO	"ACIA: IO="
+	DEVECHO	ACIA3BASE
 #IF (ACIA_INTS)
 	DEVECHO	", INTERRUPTS ENABLED"
 #ENDIF

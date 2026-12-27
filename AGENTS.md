@@ -55,24 +55,28 @@ and is developed in a seperate git repo.
 - The FPGA preloads the .BIN into SDRAM and starts the Z80 at logical
   0x0000 with the boot ROM already disabled, so no write to the 0x38
   ROM-disable port is needed.
-- Consoles = the stock ACIA (6850) driver, two units (`ACIACNT=2`):
-  unit 0 = the serial port (bufferedUART, base 0x82, the boot console)
-  and unit 1 = the video terminal + keyboard (SBCTextDisplayRGB, base
-  0x80).  Both devices emulate the 6850 master reset that `ACIA_DETECT`
+- Consoles = the ACIA (6850) driver, three units (`ACIACNT=3`):
+  unit 0 = the serial port at 0x82 (bufferedUART, the boot console),
+  unit 1 = the video terminal + keyboard (base 0x80) and unit 2 = the
+  other serial port, at 0x84.  The MrZ80 has two serial ports, to the
+  MiSTer's Linux and to the USER connector; its OSD says which one is at
+  0x82.  A core without the port at 0x84 reads FF there, and unit 2 is not
+  found.  `acia.asm` supports 1 to 4 chips here, 2 upstream; the settings
+  `ACIA2*` and `ACIA3*` are in `cfg_MASTER.asm`.  All devices emulate the 6850 master reset that `ACIA_DETECT`
   relies on (MrZ80 R44: control bits 1:0 = 11 -> status 00 until the
-  next control write).  `AUTOCON` lets a key pressed on either at the
+  next control write).  `AUTOCON` lets a key pressed on any of them at the
   loader prompt take the console.  The video terminal sends VT100/xterm
   sequences for the arrow, Home/End, Ins, Page and function keys and 1B
   for Esc.  (Before MrZ80 R44 the console was the SSER simple serial
   driver on 0x82/0x83; its settings are still in `cfg_MRZ80.asm`,
   disabled.)
 - The baud rate is set in the MiSTer OSD, not in software, so
-  `DEFSERCFG` is report-only.  `ACIA0CLK`/`ACIA1CLK` are set to 153600
+  `DEFSERCFG` is report-only.  `ACIA0CLK`..`ACIA2CLK` are set to 153600
   (9600 x 16) only so that the driver's baud-rate check accepts 9600
   with its divide-by-16 setting; the video terminal has no baud rate.
-- `INTMODE=1`: three sources drive the Z80 `INT` pin, ANDed (active low)
+- `INTMODE=1`: four sources drive the Z80 `INT` pin, ANDed (active low)
   in the MrZ80 core: the IntervalTimer (`Components/TIMER/IntervalTimer.vhd`,
-  ports 0xD0-0xD3) and the two ACIAs' interrupt outputs (MrZ80 commit
+  ports 0xD0-0xD3) and the three ACIAs' interrupt outputs (MrZ80 commit
   `6dc802c`).  Each handler in the IM1 call list checks its own device's
   status and returns "not handled" if the request is not its own, so they
   share the level interrupt.  Disk I/O is still polled.  The timer is
@@ -145,6 +149,7 @@ and is developed in a seperate git repo.
 | `0x81`  | Video terminal: keyboard (read) / display (write). |
 | `0x82`  | bufferedUART: status (read) / control (write). ACIA unit 0. |
 | `0x83`  | bufferedUART: data. |
+| `0x84`, `0x85` | The other serial port, the same registers. ACIA unit 2. |
 | `0x88`-`0x8F` | SPI SD card controller (`sd_controller.vhd`), driven by `mrz80sd.asm` (unit 2 of the MRZ80SD driver, `MRZ80SDCNT=2`). The capacity comes from the controller (control command `$02`, 4 bytes, the same on both devices). MrZ80 cores without that command ignore it; the driver then uses `MRZ80SD1BLKS` (default `$3B00000` = 30208 MB, just under the real size of a typical "32 GB" card; set it to the real card size, because on those cores a read past the card end hangs the controller until reset). Block numbers are 32 bits: LBA0-LBA3 at +2..+5 (write). LBA3 needs an MrZ80 core with commit `0141f56`; older cores ignore it, so with more than `$1000000` blocks (which includes the default) accesses above 8 GB wrap to the start of the card. The driver uses at most 1 TB of a card; the limit is HBIOS's: the seek call uses bit 31 as the LBA flag. Status bit 4 = init busy (stays set when no card is present). |
 | `0x90`-`0x97` | HPS image block device (`hps_blockdev.vhd`), driven by `mrz80sd.asm` (unit 1 of the MRZ80SD driver). Capacity from control command `$02`, with the size registers at +5..+7 (read) as the fallback on older cores; +5 is LBA3 on write (always 0 here, images are at most 8 GB). |
 | `0xB0`-`0xB3` | MMU frame 0-3 page registers, low byte (Z2-compatible). |

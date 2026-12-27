@@ -678,7 +678,7 @@ It's also possible to load an (up to) 8MB disk image into the top
 can be extended to independently load addition 8MB disk images in
 additional 8MB blocks before the first.
 
-* Serial console: bufferedUART (6850-ACIA compatible), the baud rate
+* Two serial ports: bufferedUART (6850-ACIA compatible), the baud rate
   is set in the MiSTer OSD menus, not in software
 * More detail: `HARDWARE.md` in the MrZ80 repository (../MrZ80)
 
@@ -706,7 +706,9 @@ make -C Source/HBIOS ROM=MRZ80_std
 #### Supported Hardware
 
 - MMU: IO=176-188 (0xB0-0xBC, Z2 frame registers 0xB0-0xB3, always enabled)
-- SSER: IO=130, DATA=131 (bufferedUART, 6850-ACIA compatible)
+- ACIA: IO=130 (serial port)
+- ACIA: IO=128 (video terminal and keyboard)
+- ACIA: IO=132 (second serial port)
 - MD: TYPE=RAM
 - MD: TYPE=ROM
 
