@@ -41,6 +41,7 @@ bank, not the program's).
     MZINFO TIMER        uptime counter and interval timer
     MZINFO RTC          real-time clock
     MZINFO ALL          everything
+    MZINFO DZOFF        Dazzler and bitmap graphics off: the normal screen
     MZINFO HELP
 
 Commands may be shortened to a prefix (P = PANEL, PS = PSG, S = SYS).
@@ -63,6 +64,28 @@ Forth word (see doc/OVERVIEW.md, "Breakpoint hooks").
 MZINFO refuses to run on anything but a MrZ80 (HBIOS platform 29).
 It only reads the hardware; the PSG select latch, the RTC index and
 the interval timer's tick latch are touched with interrupts off.
+
+== MZSHOW.COM and the .PNG pictures ==
+
+Shows a picture in place of the terminal until you press a key.  The
+core must have the bitmap graphics page; MZSHOW says so if it has not.
+
+    MZSHOW              the picture built into the program
+    MZSHOW name         the picture in the file NAME.PNG
+
+    M5>MZSHOW DIE
+
+The pictures here are CHIP, DIE, PANEL and STRIPES.  Add your own: PNG
+files of 320x200 or 320x180 pixels with an 8-bit palette, not
+interlaced.  A 320x180 picture fills the whole screen.  Each color is
+shown as the nearest of the 256 that the display has.
+
+== GFXDEMO.COM ==
+
+Test pictures for the bitmap graphics page: all 256 colors, a frame and
+a grid at 320x200 and at 320x180, and two scrolling pictures.  Any key
+goes on to the next picture, Esc ends the program.  The core must have
+the bitmap graphics page; GFXDEMO says so if it has not.
 
 == RTTTL.COM and the .RTX tunes ==
 

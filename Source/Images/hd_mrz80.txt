@@ -124,6 +124,15 @@ d_z3plus/u15/* 15:
 #
 ../../Binary/Apps/mzinfo.com 5:
 #
+# MZSHOW: source in the MrZ80 repository, utils/mzshow.asm; its pictures
+# (*.png) are in d_mrz80/u5, copied there by "make -C utils install"
+#
+../../Binary/Apps/mzshow.com 5:
+#
+# GFXDEMO: source in the MrZ80 repository, testing/gfxdemo.azm
+#
+../../Binary/Apps/gfxdemo.com 5:
+#
 # RTTTL: the standalone ringtone player; the .RTX tunes are in d_mrz80/u5
 #
 ../../Binary/Apps/rtttl.com 5:
