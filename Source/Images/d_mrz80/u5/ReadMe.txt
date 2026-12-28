@@ -87,6 +87,24 @@ a grid at 320x200 and at 320x180, and two scrolling pictures.  Any key
 goes on to the next picture, Esc ends the program.  The core must have
 the bitmap graphics page; GFXDEMO says so if it has not.
 
+== CAMELF.COM and FORTH.BLK ==
+
+CamelFORTH for CP/M.  This version uses the custom instructions of the
+MrZ80's processor, which make it much faster; on any other Z80 it says so
+and returns to CP/M.  Start it in the drive and user area where FORTH.BLK
+is, and type INIT, in capitals, to load the block library:
+
+    M5>CAMELF
+    INIT
+
+    CAMELF B:WORK.BLK   uses another block file
+
+"bye" goes back to CP/M.  Conway's Life in color, on a core with the
+bitmap graphics page:
+
+    144 151 THRU
+    4000 1234 GLIFE!
+
 == RTTTL.COM and the .RTX tunes ==
 
 Plays Nokia RTTTL ringtones on one channel of one YM2149 (a stand-alone

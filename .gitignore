@@ -22,6 +22,7 @@
 **/*/font*.asm
 
 !Source/Forth/MrZ80/camel80wbw.bin
+Binary/Apps/forth.blk
 
 Binary/**/*.mym
 Binary/**/*.pt3

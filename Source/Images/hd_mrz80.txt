@@ -133,6 +133,11 @@ d_z3plus/u15/* 15:
 #
 ../../Binary/Apps/gfxdemo.com 5:
 #
+# CamelFORTH for CP/M, and its block library: MrZ80 repository, forth/
+#
+../../Binary/Apps/camelf.com 5:
+../../Binary/Apps/forth.blk 5:
+#
 # RTTTL: the standalone ringtone player; the .RTX tunes are in d_mrz80/u5
 #
 ../../Binary/Apps/rtttl.com 5:
