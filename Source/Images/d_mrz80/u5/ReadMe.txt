@@ -95,6 +95,25 @@ the bottom third and eight balls moving in front.  Any key ends it.  If it
 says that there is no TMS9918A, set Graphics Device in the OSD's Settings
 to Auto.
 
+== WASTENOT.COM ==
+
+WASTE NOT, a game for the TMS9918A video chip that plays itself.  Unused
+logic gates fall out of the FPGA, and a Z-80 has to catch them before they
+go to waste.  Bugs are worth catching, too (they become features); stay
+away from the light bulbs, which are sensible ideas.  The round is won when
+the FPGA is full, and lost with the tenth wasted gate.
+
+Leave it alone and it goes on for ever, with three other scenes between
+the rounds, and with music on the first sound chip.  To play, press a key
+on the title page:
+
+    left, right arrow   or A and D: run that way
+    space bar           stop
+    M                   sound off and on
+    Esc                 back to CP/M, from anywhere
+
+After five seconds without a key the Z-80 takes over again.
+
 == BNKTEST.COM ==
 
 Tests how HBIOS copies, reads and writes memory in other banks, and
