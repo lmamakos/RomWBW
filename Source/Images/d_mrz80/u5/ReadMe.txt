@@ -87,6 +87,19 @@ a grid at 320x200 and at 320x180, and two scrolling pictures.  Any key
 goes on to the next picture, Esc ends the program.  The core must have
 the bitmap graphics page; GFXDEMO says so if it has not.
 
+== TMSDEMO.COM ==
+
+Test picture for the TMS9918A video chip at ports 98h and 99h: 16 bars,
+one for each color (the first two are black), with a fine checkerboard in
+the bottom third and eight balls moving in front.  Any key ends it.  If it
+says that there is no TMS9918A, set Graphics Device in the OSD's Settings
+to Auto.
+
+== BNKTEST.COM ==
+
+Tests how HBIOS copies, reads and writes memory in other banks, and
+measures the time.  It overwrites the first two application banks.
+
 == CAMELF.COM and FORTH.BLK ==
 
 CamelFORTH for CP/M.  This version uses the custom instructions of the

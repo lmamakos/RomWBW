@@ -129,9 +129,12 @@ d_z3plus/u15/* 15:
 #
 ../../Binary/Apps/mzshow.com 5:
 #
-# GFXDEMO: source in the MrZ80 repository, testing/gfxdemo.azm
+# Demos and tests: sources in the MrZ80 repository, testing/gfxdemo.azm,
+# tmsdemo.azm and bnktest.asm
 #
 ../../Binary/Apps/gfxdemo.com 5:
+../../Binary/Apps/tmsdemo.com 5:
+../../Binary/Apps/bnktest.com 5:
 #
 # CamelFORTH for CP/M, and its block library: MrZ80 repository, forth/
 #
