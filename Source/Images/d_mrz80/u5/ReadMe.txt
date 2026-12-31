@@ -137,6 +137,30 @@ bitmap graphics page:
     144 151 THRU
     4000 1234 GLIFE!
 
+== FPBASIC.COM, NSBASIC.COM and the others ==
+
+North Star's own BASIC, release 5.5, if this disk was built with it: the
+programs belong to North Star, and are made from a copy of its system
+disk (MrZ80 repository, nsbasic/).  It calculates in decimal.
+
+    digits    with the floating point unit    without
+       8      FPBASIC                         NSBASIC
+      10      FPBAS10                         NSBAS10
+      12      FPBAS12                         NSBAS12
+      14      FPBAS14                         NSBAS14
+
+BASIC keeps its files on a North Star disk, and that is one file here:
+NSBASIC.NSI, which it offers to make (350 KB).  Name other ones, also
+images of original disks, up to four:
+
+    M5>FPBASIC GAMES WORK
+
+    CAT               the files on drive 1 (CAT 2: on drive 2)
+    NSAVE name        save the program as a new file
+    SAVE name         save it over an old one
+    LOAD name,2       load it, here from drive 2
+    BYE               back to CP/M
+
 == RTTTL.COM and the .RTX tunes ==
 
 Plays Nokia RTTTL ringtones on one channel of one YM2149 (a stand-alone

@@ -116,7 +116,8 @@ d_z3plus/u10/* 10:
 d_z3plus/u15/* 15:
 #
 # MrZ80 utilities: everything of ours is in user area 5.  ReadMe.txt and
-# VTUNE.CFG come from d_mrz80/u5 (copied automatically).
+# VTUNE.CFG come from d_mrz80/u5 (copied automatically).  So does North Star
+# BASIC, if "make -C utils install" of the MrZ80 repository could make it.
 # MZINFO: source in the MrZ80 repository, utils/mzinfo.asm
 # VibeTune (MrZ80 build): ~/vibetune, "make"; VTUNE.CFG selects the ANSI
 # 80x25 display and the two YM2149s.  Tunes: vibetune plays the PT2/PT3
