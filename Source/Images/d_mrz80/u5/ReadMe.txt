@@ -65,31 +65,31 @@ MZINFO refuses to run on anything but a MrZ80 (HBIOS platform 29).
 It only reads the hardware; the PSG select latch, the RTC index and
 the interval timer's tick latch are touched with interrupts off.
 
-== MZSHOW.COM and the .PNG pictures ==
+== MZSHOW.COM and the .PNG images ==
 
-Shows a picture in place of the terminal until you press a key.  The
+Shows an image in place of the terminal until you press a key.  The
 core must have the bitmap graphics page; MZSHOW says so if it has not.
 
-    MZSHOW              the picture built into the program
-    MZSHOW name         the picture in the file NAME.PNG
+    MZSHOW              the image built into the program
+    MZSHOW name         the image in the file NAME.PNG
 
     M5>MZSHOW DIE
 
-The pictures here are CHIP, DIE, PANEL and STRIPES.  Add your own: PNG
+The images here are CHIP, DIE, PANEL and STRIPES.  Add your own: PNG
 files of 320x200 or 320x180 pixels with an 8-bit palette, not
-interlaced.  A 320x180 picture fills the whole screen.  Each color is
+interlaced.  A 320x180 image fills the whole screen.  Each color is
 shown as the nearest of the 256 that the display has.
 
 == GFXDEMO.COM ==
 
-Test pictures for the bitmap graphics page: all 256 colors, a frame and
-a grid at 320x200 and at 320x180, and two scrolling pictures.  Any key
-goes on to the next picture, Esc ends the program.  The core must have
+Test patterns for the bitmap graphics page: all 256 colors, a frame and
+a grid at 320x200 and at 320x180, and two scrolling images.  Any key
+goes on to the next one, Esc ends the program.  The core must have
 the bitmap graphics page; GFXDEMO says so if it has not.
 
 == TMSDEMO.COM ==
 
-Test picture for the TMS9918A video chip at ports 98h and 99h: 16 bars,
+Test pattern for the TMS9918A video chip at ports 98h and 99h: 16 bars,
 one for each color (the first two are black), with a fine checkerboard in
 the bottom third and eight balls moving in front.  Any key ends it.  If it
 says that there is no TMS9918A, set Graphics Device in the OSD's Settings
@@ -123,7 +123,7 @@ the MrZ80's own screen and keyboard; at any other console it says that no
     1       a plot, with all types of lines and sizes of letters
     2       bold strokes, and a cube that turns without being stored
     3       a sketch pad: draw with the mouse, or the cursor keys
-    4       three pictures of a battle computer, BATTLE1.TEK to BATTLE3.TEK
+    4       three battle computer displays, BATTLE1.TEK to BATTLE3.TEK
     5       a gallery: the Earth, a knot and a sea shell
     6       equations, computed by the Z-80 while you watch.  They need the
             floating point unit; without it there is a message
@@ -131,7 +131,7 @@ the MrZ80's own screen and keyboard; at any other console it says that no
     Space   all but the sketch pad, one after the other
     Esc     back, and from the menu to CP/M
 
-While a picture is drawn, a key switches to full speed and back.  When it
+While a display is drawn, a key switches to full speed and back.  When it
 is finished, a key shows the next one.
 
 A .TEK file has the bytes for a 4014, as gnuplot writes them with "set
@@ -140,7 +140,7 @@ terminal xterm".  TEKDEMO can begin with files:
     M5>TEKDEMO DRAGON         DRAGON.TEK
     M5>TEKDEMO B:             all .TEK files of drive B
 
-Shift-Home shows the text screen, and the picture again.  The coastlines are
+Shift-Home shows the text screen, and the 4014 again.  The coastlines are
 from Natural Earth, which is in the public domain.  The ships are
 drawings by Monty McGraw, 2025, under the license CC BY-NC 4.0: not for
 commercial use, and with his name.  The same goes for
