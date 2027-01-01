@@ -157,9 +157,9 @@ bitmap graphics page:
 
 == FPBASIC.COM, NSBASIC.COM and the others ==
 
-North Star's own BASIC, release 5.5, if this disk was built with it: the
-programs belong to North Star, and are made from a copy of its system
-disk (MrZ80 repository, nsbasic/).  It calculates in decimal.
+North Star's own BASIC, release 5.5.  It calculates in decimal.  North Star
+Computers no longer exists; to preserve its BASIC, the whole source,
+disassembled, is in the MrZ80 repository (nsbasic/).
 
     digits    with the floating point unit    without
        8      FPBASIC                         NSBASIC
