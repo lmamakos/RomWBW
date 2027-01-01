@@ -123,7 +123,7 @@ the MrZ80's own screen and keyboard; at any other console it says that no
     1       a plot, with all types of lines and sizes of letters
     2       bold strokes, and a cube that turns without being stored
     3       a sketch pad: draw with the mouse, or the cursor keys
-    4       three pictures of a battle computer
+    4       three pictures of a battle computer, BATTLE1.TEK to BATTLE3.TEK
     5       a gallery: the Earth, a knot and a sea shell
     6       equations, computed by the Z-80 while you watch.  They need the
             floating point unit; without it there is a message
@@ -143,7 +143,8 @@ terminal xterm".  TEKDEMO can begin with files:
 Shift-Home shows the text screen, and the picture again.  The coastlines are
 from Natural Earth, which is in the public domain.  The ships are
 drawings by Monty McGraw, 2025, under the license CC BY-NC 4.0: not for
-commercial use, and with his name.  The same goes for TEKDEMO.COM.
+commercial use, and with his name.  The same goes for
+BATTLE2.TEK and BATTLE3.TEK.
 https://github.com/mmcgraw74/Tektronix-4051-4052-4054-Program-Files
 
 == BNKTEST.COM ==
