@@ -114,7 +114,7 @@ on the title page:
 
 After five seconds without a key the Z-80 takes over again.
 
-== TEKDEMO.COM ==
+== TEKDEMO.COM and the .TEK files ==
 
 Graphics on the Tektronix 4014 screen of the video terminal.  Run it at
 the MrZ80's own screen and keyboard; at any other console it says that no
@@ -124,10 +124,24 @@ the MrZ80's own screen and keyboard; at any other console it says that no
     2       bold strokes, and a cube that turns without being stored
     3       a sketch pad: draw with the mouse, or the cursor keys
     4       three pictures of a battle computer
+    5       a gallery: the Earth, a knot and a sea shell
+    6       equations, computed by the Z-80 while you watch.  They need the
+            floating point unit; without it there is a message
+    7       all .TEK files of this user area, one after the other
     Space   all but the sketch pad, one after the other
     Esc     back, and from the menu to CP/M
 
-Shift-Home shows the text screen, and the picture again.  The ships are
+While a picture is drawn, a key switches to full speed and back.  When it
+is finished, a key shows the next one.
+
+A .TEK file has the bytes for a 4014, as gnuplot writes them with "set
+terminal xterm".  TEKDEMO can begin with files:
+
+    M5>TEKDEMO DRAGON         DRAGON.TEK
+    M5>TEKDEMO B:             all .TEK files of drive B
+
+Shift-Home shows the text screen, and the picture again.  The coastlines are
+from Natural Earth, which is in the public domain.  The ships are
 drawings by Monty McGraw, 2025, under the license CC BY-NC 4.0: not for
 commercial use, and with his name.  The same goes for TEKDEMO.COM.
 https://github.com/mmcgraw74/Tektronix-4051-4052-4054-Program-Files

@@ -131,7 +131,8 @@ d_z3plus/u15/* 15:
 ../../Binary/Apps/mzshow.com 5:
 #
 # Demos and tests: sources in the MrZ80 repository, testing/gfxdemo.azm,
-# tmsdemo.azm, wastenot.azm, tekdemo.asm and bnktest.asm
+# tmsdemo.azm, wastenot.azm, tekdemo.asm and bnktest.asm.  The pictures for
+# tekdemo (*.TEK) are in d_mrz80/u5, copied there by "make -C utils install"
 #
 ../../Binary/Apps/gfxdemo.com 5:
 ../../Binary/Apps/tmsdemo.com 5:

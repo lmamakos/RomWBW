@@ -4,3 +4,5 @@ fpbas*.com
 cfpbas*.com
 cnsbas*.com
 nscopy.com
+# Made by the MrZ80 repository (testing/tekpics.py), copied here by "make -C utils install"
+*.TEK
