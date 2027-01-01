@@ -163,11 +163,15 @@ disassembled, is in the MrZ80 repository (nsbasic/).
 
     digits    with the floating point unit    without
        8      FPBASIC                         NSBASIC
-      10      FPBAS10                         NSBAS10
-      12      FPBAS12                         NSBAS12
       14      FPBAS14                         NSBAS14
 
-BASIC keeps its files on a North Star disk, and that is one file here:
+With a C before the name (CFPBASIC, CNSBAS14), BASIC works with files of
+CP/M.  Programs are .NSB files:
+
+    M5>CFPBASIC               start BASIC
+    M5>CFPBASIC DEMO          load DEMO.NSB and run it
+
+Without the C, its files are on a North Star disk, and that is one file here:
 NSBASIC.NSI, which it offers to make (350 KB).  Name other ones, also
 images of original disks, up to four:
 
@@ -178,6 +182,11 @@ images of original disks, up to four:
     SAVE name         save it over an old one
     LOAD name,2       load it, here from drive 2
     BYE               back to CP/M
+
+NSCOPY copies files from a North Star disk, for the BASIC with the C:
+
+    M5>NSCOPY GAMES           what is on GAMES.NSI
+    M5>NSCOPY GAMES *         copy all of it
 
 == RTTTL.COM and the .RTX tunes ==
 
