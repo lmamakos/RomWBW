@@ -114,6 +114,24 @@ on the title page:
 
 After five seconds without a key the Z-80 takes over again.
 
+== TEKDEMO.COM ==
+
+Graphics on the Tektronix 4014 screen of the video terminal.  Run it at
+the MrZ80's own screen and keyboard; at any other console it says that no
+4014 answers.  Choose from the menu:
+
+    1       a plot, with all types of lines and sizes of letters
+    2       bold strokes, and a cube that turns without being stored
+    3       a sketch pad: draw with the mouse, or the cursor keys
+    4       three pictures of a battle computer
+    Space   all but the sketch pad, one after the other
+    Esc     back, and from the menu to CP/M
+
+Shift-Home shows the text screen, and the picture again.  The ships are
+drawings by Monty McGraw, 2025, under the license CC BY-NC 4.0: not for
+commercial use, and with his name.  The same goes for TEKDEMO.COM.
+https://github.com/mmcgraw74/Tektronix-4051-4052-4054-Program-Files
+
 == BNKTEST.COM ==
 
 Tests how HBIOS copies, reads and writes memory in other banks, and
